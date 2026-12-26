@@ -36,3 +36,21 @@ test('assertions expose time metrics only', function () {
         expect($method)->not->toContain('Memory');
     }
 });
+
+test('ordinary checks reuse measurements without creating a snapshot directory', function () {
+    $directory = sys_get_temp_dir() . '/benchmark-' . bin2hex(random_bytes(12));
+    $calls     = 0;
+    $b         = TimedBenchmark::withTimes([[1, 2, 3]])
+        ->afterEach(function () use (&$calls) {
+            $calls++;
+        });
+    $row = $b->toData()[0];
+
+    $b->toAssert()->toBeMaxTime(till: 3);
+    $b->snapshots($directory)->toAssert()->toBeP50Time(from: 2);
+    $b->toAssert()->toBeP95Time();
+
+    expect($calls)->toBe(3)
+        ->and($b->toData()[0])->toBe($row)
+        ->and(file_exists($directory))->toBeFalse();
+});

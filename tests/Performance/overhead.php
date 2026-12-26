@@ -282,7 +282,18 @@ function repeatedReads(bool $legacy): array
         verifyCalls($calls, 2, 100);
     });
 
-    return ['P4.data' => $data, 'P4.assert' => $assert];
+    $results = ['P4.data' => $data, 'P4.assert' => $assert];
+    if (! $legacy) {
+        $results['P4.limits'] = measure(
+            10000,
+            static fn () => $benchmark->toAssert()->toBeP50Time()->toBeP95Time()->toBeMaxTime(),
+            static function (AssertService $value) use (&$calls) {
+                verifyCalls($calls, 2, 100);
+            }
+        );
+    }
+
+    return $results;
 }
 
 function verifyOrder(bool $legacy, int $warmup): void

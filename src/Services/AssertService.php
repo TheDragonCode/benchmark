@@ -9,13 +9,19 @@ use const INF;
 
 use AssertionError;
 use DragonCode\Benchmark\Data\ResultData;
+use DragonCode\Benchmark\Exceptions\NoComparisonsException;
 
 use function debug_backtrace;
 
 final readonly class AssertService
 {
     /** @param array<int|string, ResultData> $results */
-    public function __construct(private array $results, private string $directory) {}
+    public function __construct(private array $results, private string $directory)
+    {
+        if ($results === []) {
+            throw new NoComparisonsException('No comparisons were made.');
+        }
+    }
 
     public function toBeP50Time(?float $from = null, ?float $till = null): static
     {

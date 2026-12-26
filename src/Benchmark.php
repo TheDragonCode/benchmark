@@ -9,7 +9,6 @@ use const STDERR;
 
 use Closure;
 use DragonCode\Benchmark\Data\ResultData;
-use DragonCode\Benchmark\Exceptions\NoComparisonsException;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
 use DragonCode\Benchmark\Services\AssertService;
 use DragonCode\Benchmark\Services\Table;
@@ -49,6 +48,8 @@ class Benchmark
 
     private ?string $table = null;
 
+    private ?AssertService $assertions = null;
+
     public static function make(): static
     {
         return new static;
@@ -70,7 +71,8 @@ class Benchmark
 
     public function snapshots(string $directory): static
     {
-        $this->directory = $directory;
+        $this->directory  = $directory;
+        $this->assertions = null;
 
         return $this;
     }
@@ -129,12 +131,7 @@ class Benchmark
 
     public function toAssert(): AssertService
     {
-        $results = $this->toData();
-        if ($results === []) {
-            throw new NoComparisonsException('No comparisons were made.');
-        }
-
-        return new AssertService($results, $this->directory);
+        return $this->assertions ??= new AssertService($this->toData(), $this->directory);
     }
 
     public function toConsole(): void
@@ -149,8 +146,9 @@ class Benchmark
 
     private function invalidate(): static
     {
-        $this->results = null;
-        $this->table   = null;
+        $this->assertions = null;
+        $this->results    = null;
+        $this->table      = null;
 
         return $this;
     }
