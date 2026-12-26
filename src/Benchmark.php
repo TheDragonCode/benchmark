@@ -5,18 +5,15 @@ declare(strict_types=1);
 namespace DragonCode\Benchmark;
 
 use Closure;
-use DragonCode\Benchmark\Data\MetricData;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
 
 use function abs;
-use function ceil;
 use function count;
 use function current;
 use function hrtime;
 use function is_array;
 use function max;
-use function sort;
 
 class Benchmark
 {
@@ -126,14 +123,7 @@ class Benchmark
                 }
             }
             $this->after?->__invoke($key);
-            sort($samples);
-            $n             = count($samples);
-            $results[$key] = new ResultData(
-                $n,
-                new MetricData($samples[(int) ceil($n * .5) - 1]),
-                new MetricData($samples[(int) ceil($n * .95) - 1]),
-                new MetricData($samples[$n - 1]),
-            );
+            $results[$key] = new ResultData($samples);
         }
 
         return $results;

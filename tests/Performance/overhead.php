@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DragonCode\Benchmark\Benchmark;
+use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Services\AssertService;
 use DragonCode\Benchmark\Services\ResultService;
 use DragonCode\Benchmark\Transformers\ResultTransformer;
@@ -186,6 +187,10 @@ function reference(array $values, bool $legacy): array
 
 function calculation(array $samples): Closure
 {
+    if (! class_exists(ResultService::class)) {
+        return static fn () => array_map(static fn ($values) => new ResultData($values), $samples);
+    }
+
     $calculator = new ResultService;
     $pairs      = array_map(static fn ($values) => array_map(static fn ($ms) => [$ms, 0], $values), $samples);
 
@@ -391,7 +396,7 @@ function runIsolated(string $root, string $groups): void
 
 if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     selfCheck();
-    $root   = $argv[1]   ?? dirname(__DIR__, 2);
+    $root   = $argv[1] ?? dirname(__DIR__, 2);
     $groups = $argv[2] ?? 'P1,P2,P3,P4,P5';
 
     if (isset($argv[3])) {
