@@ -6,9 +6,11 @@ use DragonCode\Benchmark\Benchmark;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Services\AssertService;
 use DragonCode\Benchmark\Services\ResultService;
+use DragonCode\Benchmark\Services\Table;
 use DragonCode\Benchmark\Transformers\ResultTransformer;
 use DragonCode\Benchmark\View\TableView;
 use DragonCode\Benchmark\View\View;
+use Tests\Fixtures\TimedBenchmark;
 
 use function DragonCode\Benchmark\bench;
 
@@ -210,14 +212,8 @@ function calculate(int $cases, int $size, bool $legacy): array
     return measure($size === 10000 ? 1 : 100, $run, static fn ($result) => verifyResults($result, $expected));
 }
 
-function presentation(int $count, bool $legacy): array
+function legacyTable(array $rows): array
 {
-    $samples = samples(2, 10);
-    $rows    = calculation(array_map(static fn ($i) => $samples[$i % 2], range(0, $count - 1)))();
-    $service = new ResultService;
-    $service->force($rows);
-    $benchmark = new Benchmark(result: $service);
-
     $transformer = new ResultTransformer;
     $view        = new TableView;
     $property    = new ReflectionProperty(View::class, 'stream');
@@ -226,7 +222,6 @@ function presentation(int $count, bool $legacy): array
     $render();
     rewind($stream);
     $table = stream_get_contents($stream);
-    verifyTable($table, $count, $legacy);
     rewind($stream);
     $format = measure(30, $render, static function () use ($stream, $table) {
         rewind($stream);
@@ -236,8 +231,33 @@ function presentation(int $count, bool $legacy): array
     $property->setValue(null, null);
     fclose($stream);
 
-    $console = measure(30, $benchmark->toConsole(...), static function () use ($benchmark, $rows) {
-        check($benchmark->toData() === $rows, 'Unexpected recomputation');
+    return [$format, $table];
+}
+
+function presentation(int $count, bool $legacy): array
+{
+    $fixture = samples(2, 10);
+    $samples = array_map(static fn ($i) => $fixture[$i % 2], range(0, $count - 1));
+    $calls   = 0;
+    if ($legacy) {
+        $rows    = calculation($samples)();
+        $service = new ResultService;
+        $service->force($rows);
+        $benchmark        = new Benchmark(result: $service);
+        [$format, $table] = legacyTable($rows);
+    } else {
+        require_once __DIR__ . '/../Fixtures/TimedBenchmark.php';
+        $benchmark = TimedBenchmark::withTimes($samples)->afterEach(static function () use (&$calls) {
+            $calls++;
+        });
+        $rows   = $benchmark->toData();
+        $render = static fn () => Table::render($rows);
+        $table  = $render();
+        $format = measure(30, $render, static fn ($value) => check($value === $table, 'Changed formatting'));
+    }
+    verifyTable($table, $count, $legacy);
+    $console = measure(30, $benchmark->toConsole(...), static function () use ($benchmark, $rows, $count, $legacy, &$calls) {
+        check($benchmark->toData() === $rows && $calls === ($legacy ? 0 : $count * 10), 'Unexpected recomputation');
     });
 
     return [$format, $console, $table];
@@ -390,7 +410,7 @@ function runIsolated(string $root, string $groups): void
         check(stream_get_contents($stderr) === '', 'Unexpected output');
     }
 
-    unset($run['tables']);
+    $run['tables'] = array_map(static fn ($table) => hash('sha256', $table), $run['tables']);
     echo json_encode($run, JSON_THROW_ON_ERROR), PHP_EOL;
 }
 

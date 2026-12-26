@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace DragonCode\Benchmark;
 
+use const PHP_EOL;
+use const STDERR;
+
 use Closure;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
+use DragonCode\Benchmark\Services\Table;
 
 use function abs;
 use function array_fill_keys;
@@ -14,6 +18,7 @@ use function array_keys;
 use function array_map;
 use function count;
 use function current;
+use function fwrite;
 use function hrtime;
 use function is_array;
 use function max;
@@ -116,6 +121,12 @@ class Benchmark
     public function toData(): array
     {
         return $this->results ??= $this->run();
+    }
+
+    public function toConsole(): void
+    {
+        $results = $this->toData();
+        fwrite(STDERR, $results === [] ? '[INFO] No comparisons were made.' . PHP_EOL : Table::render($results));
     }
 
     private function invalidate(): static

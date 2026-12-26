@@ -37,7 +37,8 @@
         }
     ],
     "require": {
-        "php": "^8.2"
+        "php": "^8.3",
+        "ext-mbstring": "*"
     },
     "require-dev": {
         "laravel/pint": "^1.33",
