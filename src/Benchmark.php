@@ -37,6 +37,9 @@ class Benchmark
     /** @var array<int|string, Closure> */
     private array $callbacks = [];
 
+    /** @var array<int|string, ResultData>|null */
+    private ?array $results = null;
+
     public static function make(): static
     {
         return new static;
@@ -46,14 +49,14 @@ class Benchmark
     {
         $this->iterations = max(1, abs($count));
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function warmup(int $count = 1): static
     {
         $this->warmup = max(1, abs($count));
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function snapshots(string $directory): static
@@ -67,28 +70,28 @@ class Benchmark
     {
         $this->before = $callback;
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function beforeEach(Closure $callback): static
     {
         $this->beforeEach = $callback;
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function afterEach(Closure $callback): static
     {
         $this->afterEach = $callback;
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function after(Closure $callback): static
     {
         $this->after = $callback;
 
-        return $this;
+        return $this->invalidate();
     }
 
     public function compare(array|Closure ...$callbacks): static
@@ -106,11 +109,23 @@ class Benchmark
         }
         $this->callbacks = $registered;
 
-        return $this;
+        return $this->invalidate();
     }
 
     /** @return array<int|string, ResultData> */
     public function toData(): array
+    {
+        return $this->results ??= $this->run();
+    }
+
+    private function invalidate(): static
+    {
+        $this->results = null;
+
+        return $this;
+    }
+
+    private function run(): array
     {
         if ($this->callbacks === []) {
             return [];
