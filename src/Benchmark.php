@@ -105,12 +105,35 @@ class Benchmark
     {
         $results = [];
         foreach ($this->callbacks as $key => $callback) {
-            $start = hrtime(true);
-            $callback(1, null);
-            $time          = new MetricData((hrtime(true) - $start) / 1_000_000);
-            $results[$key] = new ResultData(1, $time, $time, $time);
+            $this->before?->__invoke($key);
+            $samples = [];
+            for ($i = 1; $i <= $this->iterations + $this->warmup; $i++) {
+                $prepared = $this->beforeEach?->__invoke($key, $i);
+                $time     = $this->measure($callback, $i, $prepared);
+                $this->afterEach?->__invoke($key, $i, $time);
+                if ($i > $this->warmup) {
+                    $samples[] = $time;
+                }
+            }
+            $this->after?->__invoke($key);
+            sort($samples);
+            $n             = count($samples);
+            $results[$key] = new ResultData(
+                $n,
+                new MetricData($samples[(int) ceil($n * .5) - 1]),
+                new MetricData($samples[(int) ceil($n * .95) - 1]),
+                new MetricData($samples[$n - 1]),
+            );
         }
 
         return $results;
+    }
+
+    protected function measure(Closure $callback, int $iteration, mixed $prepared): float
+    {
+        $start = hrtime(true);
+        $callback($iteration, $prepared);
+
+        return (hrtime(true) - $start) / 1_000_000;
     }
 }
