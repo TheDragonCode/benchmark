@@ -2,112 +2,47 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit;
+use function DragonCode\Benchmark\bench;
 
-test('calls count', function () {
-    $result = [];
-
-    benchmark()
-        ->beforeEach(function () use (&$result) {
-            $result[] = 1;
+test('beforeEach passes its result unchanged as the second argument', function () {
+    $marker = new stdClass;
+    $events = [];
+    bench()->iterations(2)->warmup()
+        ->before(function (...$args) use (&$events) {
+            $events[] = ['before', $args];
         })
-        ->compare([
-            fn () => true,
-            fn () => true,
-        ])
-        ->toData();
+        ->beforeEach(function (...$args) use (&$events, $marker) {
+            $events[] = ['prepare', $args];
 
-    expect($result)->toHaveCount(6);
+            return $marker;
+        })
+        ->afterEach(function (...$args) use (&$events) {
+            expect($args)->toHaveCount(3)->and(array_pop($args))->toBeFloat();
+            $events[] = ['measured', $args];
+        })
+        ->after(function (...$args) use (&$events) {
+            $events[] = ['after', $args];
+        })
+        ->compare(foo: function (...$args) use (&$events) {
+            $events[] = ['call', $args];
+        })->toData();
+
+    $expected = [['before', ['foo']]];
+    foreach ([1, 2, 3] as $i) {
+        $expected[] = ['prepare', ['foo', $i]];
+        $expected[] = ['call', [$i, $marker]];
+        $expected[] = ['measured', ['foo', $i]];
+    }
+    $expected[] = ['after', ['foo']];
+
+    expect($events)->toBe($expected);
 });
 
-test('names only', function () {
-    $result = [];
+test('without preparation callbacks receive null', function () {
+    $args = [];
+    bench()->iterations(1)->compare(function (...$values) use (&$args) {
+        $args = $values;
+    })->toData();
 
-    benchmark()
-        ->beforeEach(function (mixed $name) use (&$result) {
-            $result[] = $name;
-        })
-        ->compare([
-            'foo' => fn () => true,
-            'bar' => fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        'foo',
-        'foo',
-        'foo',
-        'bar',
-        'bar',
-        'bar',
-    ]);
-});
-
-test('iterations', function () {
-    $result = [];
-
-    benchmark()
-        ->beforeEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare([
-            'foo' => fn () => true,
-            'bar' => fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        'foo:1',
-        'foo:2',
-        'foo:3',
-        'bar:1',
-        'bar:2',
-        'bar:3',
-    ]);
-});
-
-test('array without names', function () {
-    $result = [];
-
-    benchmark()
-        ->beforeEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare([
-            fn () => true,
-            fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        '0:1',
-        '0:2',
-        '0:3',
-        '1:1',
-        '1:2',
-        '1:3',
-    ]);
-});
-
-test('callback without names', function () {
-    $result = [];
-
-    benchmark()
-        ->beforeEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare(
-            fn () => true,
-            fn () => true,
-        )
-        ->toData();
-
-    expect($result)->toBe([
-        '0:1',
-        '0:2',
-        '0:3',
-        '1:1',
-        '1:2',
-        '1:3',
-    ]);
+    expect($args)->toBe([1, null]);
 });

@@ -2,112 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit;
+use function DragonCode\Benchmark\bench;
 
-test('calls count', function () {
-    $result = [];
+test('afterEach receives each raw duration with the original numeric key', function () {
+    $times = [];
+    $data  = bench()->iterations(3)->afterEach(function ($key, $iteration, $time) use (&$times) {
+        $times[$key][$iteration] = $time;
+    })->compare([17 => static fn () => null])->toData();
 
-    benchmark()
-        ->afterEach(function () use (&$result) {
-            $result[] = 1;
-        })
-        ->compare([
-            fn () => true,
-            fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toHaveCount(6);
-});
-
-test('names only', function () {
-    $result = [];
-
-    benchmark()
-        ->afterEach(function (mixed $name) use (&$result) {
-            $result[] = $name;
-        })
-        ->compare([
-            'foo' => fn () => true,
-            'bar' => fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        'foo',
-        'foo',
-        'foo',
-        'bar',
-        'bar',
-        'bar',
-    ]);
-});
-
-test('iterations', function () {
-    $result = [];
-
-    benchmark()
-        ->afterEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare([
-            'foo' => fn () => true,
-            'bar' => fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        'foo:1',
-        'foo:2',
-        'foo:3',
-        'bar:1',
-        'bar:2',
-        'bar:3',
-    ]);
-});
-
-test('array without names', function () {
-    $result = [];
-
-    benchmark()
-        ->afterEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare([
-            fn () => true,
-            fn () => true,
-        ])
-        ->toData();
-
-    expect($result)->toBe([
-        '0:1',
-        '0:2',
-        '0:3',
-        '1:1',
-        '1:2',
-        '1:3',
-    ]);
-});
-
-test('callback without names', function () {
-    $result = [];
-
-    benchmark()
-        ->afterEach(function (mixed $name, int $iteration) use (&$result) {
-            $result[] = $name . ':' . $iteration;
-        })
-        ->compare(
-            fn () => true,
-            fn () => true,
-        )
-        ->toData();
-
-    expect($result)->toBe([
-        '0:1',
-        '0:2',
-        '0:3',
-        '1:1',
-        '1:2',
-        '1:3',
-    ]);
+    expect(array_keys($times))->toBe([17])
+        ->and(array_keys($times[17]))->toBe([1, 2, 3])
+        ->and($data[17]->max->time)->toBe(max($times[17]));
 });
