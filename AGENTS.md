@@ -30,8 +30,8 @@ Answer direct questions about existing code yourself, including where code lives
 When this workflow applies, it takes precedence over the general delegation thresholds in [Subagents](#subagents).
 
 1. Gather the relevant information and give the same material to two subagents. Ask them to assess it independently in these roles.
-   - **Skeptic and critic.** Scrutinize the material rigorously for weaknesses, unsupported assumptions, and debatable conclusions.
-   - **Practical advocate.** Make the strongest case for the material. Identify its strengths and how the task can be carried out effectively.
+    - **Skeptic and critic.** Scrutinize the material rigorously for weaknesses, unsupported assumptions, and debatable conclusions.
+    - **Practical advocate.** Make the strongest case for the material. Identify its strengths and how the task can be carried out effectively.
 2. Act as the mediator and evaluate the issue as a whole. Wait for both responses before assessing their reasoning and evidence.
 3. If their conclusions differ substantially or contradict each other, send each subagent the other's response and ask them to address the disagreement. Repeat until they reach agreement.
 4. If the discussion reaches an impasse or becomes repetitive, end the exchange and work with the findings you have.
