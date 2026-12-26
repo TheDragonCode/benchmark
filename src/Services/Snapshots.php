@@ -21,9 +21,11 @@ use function getcwd;
 use function hash;
 use function in_array;
 use function is_dir;
+use function is_file;
 use function is_finite;
 use function is_float;
 use function is_int;
+use function is_link;
 use function json_decode;
 use function link;
 use function mkdir;
@@ -46,8 +48,8 @@ final readonly class Snapshots
 
     public function __construct(string $directory, string $file, int $line)
     {
-        if ($directory === '') {
-            throw new RuntimeException('An empty snapshot directory is invalid.');
+        if ($directory === '' || is_file($directory)) {
+            throw new RuntimeException('Invalid snapshot directory.');
         }
 
         $prefix = getcwd() . DIRECTORY_SEPARATOR;
@@ -122,11 +124,10 @@ final readonly class Snapshots
 
     private function read(string $file): ?float
     {
-        $type = @filetype($file);
-        if ($type === false && ! file_exists($file)) {
+        if (! file_exists($file) && ! is_link($file)) {
             return null;
         }
-        if ($type !== 'file') {
+        if (@filetype($file) !== 'file') {
             throw new RuntimeException('Cannot read snapshot. Expected a regular file.');
         }
 

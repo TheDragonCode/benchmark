@@ -10,8 +10,12 @@ jobs:
             fail-fast: true
             matrix:
                 php: [ "8.3", "8.4", "8.5" ]
+                dependencies: [ latest ]
+                include:
+                    -   php: "8.3"
+                        dependencies: lowest
 
-        name: PHP ${{ matrix.php }}
+        name: PHP ${{ matrix.php }} (${{ matrix.dependencies }})
 
         steps:
             -   uses: actions/checkout@v7
@@ -25,12 +29,16 @@ jobs:
 
             -   name: Install dependencies
                 run: |
-                    composer update \
-                        --no-audit \
-                        --no-interaction
+                    composer validate --strict
+                    composer update --no-audit --no-interaction ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
+                    composer check-platform-reqs
 
             -   name: Execute tests
                 run: composer test
+
+            -   name: Check code style
+                if: matrix.php == '8.5'
+                run: composer run-script style -- --test
 
             -   name: Check standalone consumer
                 run: |
