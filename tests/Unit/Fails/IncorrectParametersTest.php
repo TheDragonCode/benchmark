@@ -2,23 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit;
-
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
-use TypeError;
 
-test('callback', function () {
-    benchmark()->compare(123);
-})->throws(TypeError::class, 'must be of type Closure|array, int given');
+use function DragonCode\Benchmark\bench;
 
-test('named array', function () {
-    benchmark()->compare([
-        'foo' => 123,
-    ]);
-})->throws(ValueIsNotCallableException::class, 'The property value must be of type Closure, integer given.');
+test('the variadic type rejects unsupported inputs', function () {
+    expect(fn () => bench()->compare(123))->toThrow(TypeError::class);
+});
 
-test('unnamed array', function () {
-    benchmark()->compare([
-        123,
-    ]);
-})->throws(ValueIsNotCallableException::class, 'The property value must be of type Closure, integer given.');
+test('an invalid group leaves every earlier registration intact', function (mixed $bad) {
+    $never = fn () => throw new LogicException('invalid group leaked');
+    $b     = bench()->iterations(1)->compare(foo: static fn () => null);
+
+    expect(fn () => $b->compare(['foo' => $never, 7 => $never, 'invalid' => $bad]))
+        ->toThrow(ValueIsNotCallableException::class)
+        ->and(is_subclass_of(ValueIsNotCallableException::class, TypeError::class))->toBeTrue()
+        ->and(array_keys($b->toData()))->toBe(['foo']);
+})->with([123, 'strlen', null, [[]]]);

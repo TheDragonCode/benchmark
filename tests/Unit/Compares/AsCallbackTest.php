@@ -2,42 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit;
+use function DragonCode\Benchmark\bench;
 
-test('named', function () {
-    $results = benchmark(false)->compare(
-        foo: fn () => true,
-        bar: fn () => true,
-    )->toData();
+test('positional, named and mixed registrations', function () {
+    $call = static fn () => true;
+    $b    = bench()->iterations(1);
 
-    expect($results)->toHaveKeys([
-        'foo',
-        'bar',
-    ]);
-});
-
-test('without names', function () {
-    $results = benchmark(false)->compare(
-        fn () => true,
-        fn () => true,
-    )->toData();
-
-    expect($results)->toHaveKeys([
-        0,
-        1,
-    ]);
-});
-
-test('mixed names', function () {
-    $results = benchmark(false)->compare(
-        static fn () => true,
-        foo: static fn () => true,
-        bar: static fn () => false,
-    )->toData();
-
-    expect($results)->toHaveKeys([
-        0,
-        'foo',
-        'bar',
-    ]);
+    expect(array_keys($b->compare($call, $call)->toData()))->toBe([0, 1])
+        ->and(array_keys(bench()->iterations(1)->compare(foo: $call, bar: $call)->toData()))->toBe(['foo', 'bar'])
+        ->and(array_keys(bench()->iterations(1)->compare($call, foo: $call, bar: $call)->toData()))->toBe([0, 'foo', 'bar']);
 });
