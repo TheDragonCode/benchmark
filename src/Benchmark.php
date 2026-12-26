@@ -9,6 +9,15 @@ use DragonCode\Benchmark\Data\MetricData;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
 
+use function abs;
+use function ceil;
+use function count;
+use function current;
+use function hrtime;
+use function is_array;
+use function max;
+use function sort;
+
 class Benchmark
 {
     private int $iterations = 100;
@@ -84,18 +93,18 @@ class Benchmark
 
     public function compare(array|Closure ...$callbacks): static
     {
-        if (count($callbacks) === 1 && is_array(reset($callbacks))) {
-            $callbacks = reset($callbacks);
+        if (count($callbacks) === 1 && is_array(current($callbacks))) {
+            $callbacks = current($callbacks);
         }
 
-        $validated = [];
+        $registered = $this->callbacks;
         foreach ($callbacks as $key => $callback) {
             if (! $callback instanceof Closure) {
                 throw new ValueIsNotCallableException('Expected a Closure, got ' . get_debug_type($callback) . '.');
             }
-            $validated[$key] = $callback;
+            $registered[$key] = $callback;
         }
-        $this->callbacks = array_replace($this->callbacks, $validated);
+        $this->callbacks = $registered;
 
         return $this;
     }
@@ -104,10 +113,11 @@ class Benchmark
     public function toData(): array
     {
         $results = [];
+        $total   = $this->iterations + $this->warmup;
         foreach ($this->callbacks as $key => $callback) {
             $this->before?->__invoke($key);
             $samples = [];
-            for ($i = 1; $i <= $this->iterations + $this->warmup; $i++) {
+            for ($i = 1; $i <= $total; $i++) {
                 $prepared = $this->beforeEach?->__invoke($key, $i);
                 $time     = $this->measure($callback, $i, $prepared);
                 $this->afterEach?->__invoke($key, $i, $time);
