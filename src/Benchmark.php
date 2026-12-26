@@ -45,6 +45,8 @@ class Benchmark
     /** @var array<int|string, ResultData>|null */
     private ?array $results = null;
 
+    private ?string $table = null;
+
     public static function make(): static
     {
         return new static;
@@ -125,13 +127,18 @@ class Benchmark
 
     public function toConsole(): void
     {
-        $results = $this->toData();
-        fwrite(STDERR, $results === [] ? '[INFO] No comparisons were made.' . PHP_EOL : Table::render($results));
+        if ($this->table === null) {
+            $results     = $this->toData();
+            $this->table = $results === [] ? '[INFO] No comparisons were made.' . PHP_EOL : Table::render($results);
+        }
+
+        fwrite(STDERR, $this->table);
     }
 
     private function invalidate(): static
     {
         $this->results = null;
+        $this->table   = null;
 
         return $this;
     }

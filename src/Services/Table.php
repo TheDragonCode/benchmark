@@ -53,14 +53,18 @@ final class Table
 
     private static function duration(float $ms): string
     {
-        [$value, $unit, $next] = match (true) {
-            $ms < 0.001 => [$ms * 1_000_000, 'ns', 'µs'],
-            $ms < 1     => [$ms * 1000, 'µs', 'ms'],
-            $ms < 1000  => [$ms, 'ms', 's'],
-            default     => [$ms / 1000, 's', null],
+        return match (true) {
+            $ms < 0.001 => self::format($ms * 1_000_000, 'ns', 'µs'),
+            $ms < 1     => self::format($ms * 1000, 'µs', 'ms'),
+            $ms < 1000  => self::format($ms, 'ms', 's'),
+            default     => number_format($ms / 1000, 3, '.', '') . ' s',
         };
-        $value = number_format($value, 3, '.', '');
+    }
 
-        return $value === '1000.000' && $next !== null ? '1.000 ' . $next : $value . ' ' . $unit;
+    private static function format(float $value, string $unit, string $next): string
+    {
+        $rounded = number_format($value, 3, '.', '');
+
+        return $rounded === '1000.000' ? '1.000 ' . $next : $rounded . ' ' . $unit;
     }
 }
