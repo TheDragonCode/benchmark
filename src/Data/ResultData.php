@@ -9,6 +9,7 @@ use const SORT_NUMERIC;
 use InvalidArgumentException;
 
 use function count;
+use function intdiv;
 use function sort;
 
 final readonly class ResultData
@@ -30,14 +31,16 @@ final readonly class ResultData
 
         sort($samples, SORT_NUMERIC);
         $this->sampleCount = count($samples);
-        $this->p50         = $this->percentile($samples, 50);
-        $this->p95         = $this->percentile($samples, 95);
-        $this->max         = new MetricData($samples[$this->sampleCount - 1]);
+        $last              = $this->sampleCount - 1;
+
+        // Type 7 positions in hundredths keep exact sample boundaries integral.
+        $this->p50 = self::percentile($samples, $last * 50);
+        $this->p95 = self::percentile($samples, $last * 95);
+        $this->max = new MetricData($samples[$last]);
     }
 
-    private function percentile(array $samples, int $percent): MetricData
+    private static function percentile(array $samples, int $position): MetricData
     {
-        $position = ($this->sampleCount - 1) * $percent;
         $index    = intdiv($position, 100);
         $fraction = ($position % 100) / 100;
         $value    = $samples[$index];
