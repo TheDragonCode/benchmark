@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use DragonCode\Benchmark\Benchmark;
+use Tests\Fixtures\TimedBenchmark;
 
 use function DragonCode\Benchmark\bench;
 
@@ -31,12 +31,7 @@ test('normalizes explicit counts only', function (?int $iterations, ?int $warmup
 ]);
 
 test('warmup durations reach hooks but never reach the sample', function () {
-    $b = new class extends Benchmark {
-        protected function measure(Closure $callback, int $iteration, mixed $prepared): float
-        {
-            return $callback($iteration, $prepared);
-        }
-    };
+    $b      = TimedBenchmark::make();
     $times  = [];
     $result = $b->iterations(3)->warmup(2)
         ->afterEach(function ($key, $i, $time) use (&$times) {
