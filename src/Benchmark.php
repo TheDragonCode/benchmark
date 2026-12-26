@@ -12,11 +12,13 @@ use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
 use DragonCode\Benchmark\Services\AssertService;
 use DragonCode\Benchmark\Services\Table;
+use ReflectionFunction;
 
 use function abs;
 use function array_fill_keys;
 use function array_keys;
 use function array_map;
+use function array_slice;
 use function count;
 use function current;
 use function fwrite;
@@ -50,6 +52,8 @@ class Benchmark
 
     private ?AssertService $assertions = null;
 
+    private bool $changed = false;
+
     public static function make(): static
     {
         return new static;
@@ -79,28 +83,28 @@ class Benchmark
 
     public function before(Closure $callback): static
     {
-        $this->before = $callback;
+        $this->before = self::adapt($callback, 1);
 
         return $this->invalidate();
     }
 
     public function beforeEach(Closure $callback): static
     {
-        $this->beforeEach = $callback;
+        $this->beforeEach = self::adapt($callback, 2);
 
         return $this->invalidate();
     }
 
     public function afterEach(Closure $callback): static
     {
-        $this->afterEach = $callback;
+        $this->afterEach = self::adapt($callback, 3);
 
         return $this->invalidate();
     }
 
     public function after(Closure $callback): static
     {
-        $this->after = $callback;
+        $this->after = self::adapt($callback, 1);
 
         return $this->invalidate();
     }
@@ -126,27 +130,51 @@ class Benchmark
     /** @return array<int|string, ResultData> */
     public function toData(): array
     {
-        return $this->results ??= $this->run();
+        if ($this->results !== null) {
+            return $this->results;
+        }
+
+        $this->changed = false;
+        $results       = $this->run();
+        if (! $this->changed) {
+            $this->results = $results;
+        }
+
+        return $results;
     }
 
     public function toAssert(): AssertService
     {
-        return $this->assertions ??= new AssertService($this->toData(), $this->directory);
+        if ($this->assertions !== null) {
+            return $this->assertions;
+        }
+
+        $assertions = new AssertService($this->toData(), $this->directory);
+        if (! $this->changed) {
+            $this->assertions = $assertions;
+        }
+
+        return $assertions;
     }
 
     public function toConsole(): void
     {
-        if ($this->table === null) {
-            $results     = $this->toData();
-            $this->table = $results === [] ? '[INFO] No comparisons were made.' . PHP_EOL : Table::render($results);
+        $table = $this->table;
+        if ($table === null) {
+            $results = $this->toData();
+            $table   = $results === [] ? '[INFO] No comparisons were made.' . PHP_EOL : Table::render($results);
+            if (! $this->changed) {
+                $this->table = $table;
+            }
         }
 
-        fwrite(STDERR, $this->table);
+        fwrite(STDERR, $table);
     }
 
     private function invalidate(): static
     {
         $this->assertions = null;
+        $this->changed    = true;
         $this->results    = null;
         $this->table      = null;
 
@@ -159,22 +187,29 @@ class Benchmark
             return [];
         }
 
-        $keys    = array_keys($this->callbacks);
-        $count   = count($keys);
-        $samples = array_fill_keys($keys, []);
+        // Hooks can reconfigure the next run. Keep this run on its initial settings.
+        $phases     = [$this->warmup, $this->iterations];
+        $before     = $this->before;
+        $after      = $this->after;
+        $beforeEach = $this->beforeEach;
+        $afterEach  = $this->afterEach;
+        $callbacks  = array_map(self::adapt(...), $this->callbacks);
+        $keys       = array_keys($callbacks);
+        $count      = count($keys);
+        $samples    = array_fill_keys($keys, []);
         foreach ($keys as $key) {
-            $this->before?->__invoke($key);
+            $before?->__invoke($key);
         }
 
         $iteration = 0;
-        foreach ([$this->warmup, $this->iterations] as $phase => $rounds) {
+        foreach ($phases as $phase => $rounds) {
             for ($round = 0; $round < $rounds; $round++) {
                 $iteration++;
                 for ($offset = 0; $offset < $count; $offset++) {
                     $key      = $keys[($round + $offset) % $count];
-                    $prepared = $this->beforeEach?->__invoke($key, $iteration);
-                    $time     = $this->measure($this->callbacks[$key], $iteration, $prepared);
-                    $this->afterEach?->__invoke($key, $iteration, $time);
+                    $prepared = $beforeEach?->__invoke($key, $iteration);
+                    $time     = $this->measure($callbacks[$key], $iteration, $prepared);
+                    $afterEach?->__invoke($key, $iteration, $time);
                     if ($phase === 1) {
                         $samples[$key][] = $time;
                     }
@@ -183,10 +218,23 @@ class Benchmark
         }
 
         foreach ($keys as $key) {
-            $this->after?->__invoke($key);
+            $after?->__invoke($key);
         }
 
         return array_map(static fn (array $times) => new ResultData($times), $samples);
+    }
+
+    private static function adapt(Closure $callback, int $arguments = 2): Closure
+    {
+        // Only internal functions reject extra positional arguments.
+        $function = new ReflectionFunction($callback);
+        if (! $function->isInternal() || $function->isVariadic() || $function->getNumberOfParameters() >= $arguments) {
+            return $callback;
+        }
+
+        $count = $function->getNumberOfParameters();
+
+        return static fn (...$args) => $callback(...array_slice($args, 0, $count));
     }
 
     protected function measure(Closure $callback, int $iteration, mixed $prepared): float

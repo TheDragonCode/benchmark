@@ -73,3 +73,42 @@ test('a failed attempt propagates the original error and retries from scratch', 
         ->and($b->toData())->toBe($data)
         ->and($events)->toBe($full);
 })->with(['openB', 'prepareB2', 'B2', 'recordB2', 'closeA']);
+
+test('a change during a run applies to the next terminal call', function (string $method) {
+    $b = bench()->iterations(1)->compare(fn () => null);
+    $b->$method(function () use ($b) {
+        $b->iterations(2);
+    });
+
+    expect($b->toData()[0]->sampleCount)->toBe(1)
+        ->and($b->toData()[0]->sampleCount)->toBe(2);
+})->with(['before', 'beforeEach', 'afterEach', 'after']);
+
+test('an in-flight change also invalidates derived output', function () {
+    [$out, $err] = benchmarkOutput(<<<'PHP'
+        $count = 0;
+        $b = bench()->iterations(1);
+        $b->compare(function () use ($b, &$count) {
+            $count++;
+            if ($count === 1) $b->iterations(2);
+        });
+        $b->toConsole();
+        $b->toConsole();
+        $b->toAssert();
+        echo $count;
+        PHP);
+
+    expect($out)->toBe('3')->and($err)->toContain('| n     | 1 ', '| n     | 2 ');
+});
+
+test('an assertion started before reconfiguration is not reused for new timings', function () {
+    $b = Tests\Fixtures\TimedBenchmark::make()->iterations(1);
+    $b->compare(function ($i) use ($b) {
+        $b->iterations(2);
+
+        return $i;
+    });
+
+    $b->toAssert()->toBeMaxTime(till: 1);
+    expect(fn () => $b->toAssert()->toBeMaxTime(till: 1))->toThrow(AssertionError::class, '2 ms');
+});

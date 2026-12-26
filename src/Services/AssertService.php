@@ -6,12 +6,14 @@ namespace DragonCode\Benchmark\Services;
 
 use const DEBUG_BACKTRACE_IGNORE_ARGS;
 use const INF;
+use const PHP_FLOAT_EPSILON;
 
 use AssertionError;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\NoComparisonsException;
 
 use function debug_backtrace;
+use function max;
 
 final readonly class AssertService
 {
@@ -49,8 +51,12 @@ final readonly class AssertService
                 continue;
             }
 
-            $change = $base > 0 ? 100 * ($time - $base) / $base : ($time > 0 ? INF : 0);
-            if ($change > $max) {
+            // Compare in milliseconds to keep exact decimal boundaries inclusive.
+            $limit = $base + $base * ($max / 100);
+
+            $epsilon = $max > 0 && $base > 0 ? PHP_FLOAT_EPSILON * max($time, $limit) : 0;
+            if ($time - $limit > $epsilon) {
+                $change = $base > 0 ? 100 * ($time - $base) / $base : INF;
                 throw new AssertionError("$name p50 was $time ms against $base ms, regression $change% exceeds $max%.");
             }
         }

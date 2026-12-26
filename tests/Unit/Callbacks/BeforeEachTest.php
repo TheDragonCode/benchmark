@@ -46,3 +46,12 @@ test('without preparation callbacks receive null', function () {
 
     expect($args)->toBe([1, null]);
 });
+
+test('internal closures may take fewer arguments, just like user closures', function () {
+    $rows = bench()->iterations(2)
+        ->before(time(...))->after(time(...))
+        ->beforeEach(strtoupper(...))->afterEach(get_debug_type(...))
+        ->compare(first: time(...), second: abs(...))->toData();
+
+    expect($rows['first']->sampleCount)->toBe(2)->and($rows['second']->sampleCount)->toBe(2);
+});

@@ -20,3 +20,11 @@ test('each time cell chooses a unit and rounds half up', function (float $ms, st
     [1000, '1.000 s'],
     [999999.9, '1000.000 s'],
 ]);
+
+test('a single column can use three different units', function () {
+    [$out, $table] = benchmarkOutput(<<<'PHP'
+        TimedBenchmark::withTimes([[...array_fill(0, 94, 0.000042), ...array_fill(0, 5, 0.012345), 1200]])->toConsole();
+        PHP);
+
+    expect($out)->toBe('')->and($table)->toContain('| p50   | 42.000 ns', '| p95   | 12.345 µs', '| max   | 1.200 s');
+});

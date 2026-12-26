@@ -57,3 +57,12 @@ test('never treats a serialized average as a median', function () {
         ->and(file_get_contents($file))->toBe($legacy)
         ->and($this->snapshots->files())->toBe([$file]);
 });
+
+test('decimal thresholds accept exact growth but reject a real excess', function (float $base, float $limit) {
+    $check = $this->check;
+    $check([[$base]]);
+    $check([[$limit]]);
+
+    expect(fn () => $check([[$limit + 1e-9]]))->toThrow(AssertionError::class)
+        ->and(fn () => $check([[$base + 1e-15]], 0))->toThrow(AssertionError::class);
+})->with([[0.03, 0.0345], [0.22, 0.253], [0.00022, 0.000253]]);
