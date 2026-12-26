@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+test('each time cell chooses a unit and rounds half up', function (float $ms, string $display) {
+    [$out, $err] = benchmarkOutput('TimedBenchmark::withTimes([[' . json_encode($ms) . ']])->toConsole();');
+
+    expect($out)->toBe('')->and(substr_count($err, $display . ' |'))->toBe(3)
+        ->and(substr_count($err, PHP_EOL))->toBe(10);
+})->with([
+    [0, '0.000 ns'],
+    [0.000042, '42.000 ns'],
+    [0.0009999995, '1.000 µs'],
+    [0.001, '1.000 µs'],
+    [0.012345, '12.345 µs'],
+    [0.9999999, '1.000 ms'],
+    [1, '1.000 ms'],
+    [1.2345, '1.235 ms'],
+    [999.9999, '1.000 s'],
+    [1000, '1.000 s'],
+    [999999.9, '1000.000 s'],
+]);

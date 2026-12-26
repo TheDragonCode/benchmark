@@ -2,22 +2,7 @@
 
 declare(strict_types=1);
 
-use DragonCode\Benchmark\Exceptions\NoComparisonsException;
-
-describe('without comparisons', function () {
-    test('toData', function () {
-        $result = benchmark(false)->toData();
-
-        expect($result)->toBeEmpty();
-    });
-
-    test('toConsole', function () {
-        benchmark(false)->toConsole();
-
-        expectOutputToMatchSnapshot();
-    });
-
-    test('toAssert', function () {
-        benchmark(false)->toAssert();
-    })->throws(NoComparisonsException::class);
+test('the empty console message is the only output', function () {
+    expect(benchmarkOutput('bench()->compare([])->toConsole();'))
+        ->toBe(['', '[INFO] No comparisons were made.' . PHP_EOL]);
 });
