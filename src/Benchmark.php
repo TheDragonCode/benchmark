@@ -9,6 +9,9 @@ use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
 
 use function abs;
+use function array_fill_keys;
+use function array_keys;
+use function array_map;
 use function count;
 use function current;
 use function hrtime;
@@ -109,24 +112,38 @@ class Benchmark
     /** @return array<int|string, ResultData> */
     public function toData(): array
     {
-        $results = [];
-        $total   = $this->iterations + $this->warmup;
-        foreach ($this->callbacks as $key => $callback) {
-            $this->before?->__invoke($key);
-            $samples = [];
-            for ($i = 1; $i <= $total; $i++) {
-                $prepared = $this->beforeEach?->__invoke($key, $i);
-                $time     = $this->measure($callback, $i, $prepared);
-                $this->afterEach?->__invoke($key, $i, $time);
-                if ($i > $this->warmup) {
-                    $samples[] = $time;
-                }
-            }
-            $this->after?->__invoke($key);
-            $results[$key] = new ResultData($samples);
+        if ($this->callbacks === []) {
+            return [];
         }
 
-        return $results;
+        $keys    = array_keys($this->callbacks);
+        $count   = count($keys);
+        $samples = array_fill_keys($keys, []);
+        foreach ($keys as $key) {
+            $this->before?->__invoke($key);
+        }
+
+        $iteration = 0;
+        foreach ([$this->warmup, $this->iterations] as $phase => $rounds) {
+            for ($round = 0; $round < $rounds; $round++) {
+                $iteration++;
+                for ($offset = 0; $offset < $count; $offset++) {
+                    $key      = $keys[($round + $offset) % $count];
+                    $prepared = $this->beforeEach?->__invoke($key, $iteration);
+                    $time     = $this->measure($this->callbacks[$key], $iteration, $prepared);
+                    $this->afterEach?->__invoke($key, $iteration, $time);
+                    if ($phase === 1) {
+                        $samples[$key][] = $time;
+                    }
+                }
+            }
+        }
+
+        foreach ($keys as $key) {
+            $this->after?->__invoke($key);
+        }
+
+        return array_map(static fn (array $times) => new ResultData($times), $samples);
     }
 
     protected function measure(Closure $callback, int $iteration, mixed $prepared): float
