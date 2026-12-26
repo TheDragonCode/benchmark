@@ -1,0 +1,18 @@
+{
+    "$schema": "https://raw.githubusercontent.com/roxblnfk/skills/master/resources/skills.schema.json",
+    "clean": true,
+    "sources": [
+        {
+            "from": "github",
+            "package": "lee-to/ai-factory",
+            "ref": "^2.25.0"
+        },
+        {
+            "from": "github",
+            "package": "obra/superpowers",
+            "skills": [
+                "brainstorming"
+            ]
+        }
+    ]
+}
