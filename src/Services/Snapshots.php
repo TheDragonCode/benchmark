@@ -14,17 +14,16 @@ use function fclose;
 use function fflush;
 use function file_exists;
 use function file_get_contents;
+use function filetype;
 use function fopen;
 use function fwrite;
 use function getcwd;
 use function hash;
 use function in_array;
 use function is_dir;
-use function is_file;
 use function is_finite;
 use function is_float;
 use function is_int;
-use function is_link;
 use function json_decode;
 use function link;
 use function mkdir;
@@ -51,9 +50,10 @@ final readonly class Snapshots
             throw new RuntimeException('An empty snapshot directory is invalid.');
         }
 
-        $prefix     = getcwd() . DIRECTORY_SEPARATOR;
-        $relative   = str_starts_with($file, $prefix) ? substr($file, strlen($prefix)) : hash('sha256', $file);
-        $source     = str_ends_with($relative, '.php') ? substr($relative, 0, -4) : '~' . hash('sha256', $file);
+        $prefix = getcwd() . DIRECTORY_SEPARATOR;
+        $source = str_starts_with($file, $prefix) && str_ends_with($file, '.php')
+            ? substr($file, strlen($prefix), -4)
+            : '~' . hash('sha256', $file);
         $this->path = "$directory/{$source}_$line";
     }
 
@@ -64,9 +64,10 @@ final readonly class Snapshots
             $key = '~' . hash('sha256', $key);
         }
 
-        $file = "$this->path/$key.snap";
-        if (file_exists($file) || is_link($file)) {
-            return $this->read($file);
+        $file     = "$this->path/$key.snap";
+        $baseline = $this->read($file);
+        if ($baseline !== null) {
+            return $baseline;
         }
 
         if ($key !== (string) $name && is_dir($this->path)) {
@@ -89,7 +90,11 @@ final readonly class Snapshots
         // A JSON number must round-trip even when serialize_precision is reduced.
         $json = sprintf('{"version":1,"metric":"p50","unit":"ms","method":"type7","time":%.17H}', $time);
 
-        return $this->publish($file, $json) ? null : $this->read($file);
+        if ($this->publish($file, $json)) {
+            return null;
+        }
+
+        return $this->read($file) ?? throw new RuntimeException('Cannot publish snapshot. The directory must support hard links.');
     }
 
     private function publish(string $file, string $json): bool
@@ -107,14 +112,7 @@ final readonly class Snapshots
             }
 
             // Publish only complete files. A concurrent winner must never be replaced.
-            if (@link($temporary, $file)) {
-                return true;
-            }
-            if (! file_exists($file)) {
-                throw new RuntimeException('Cannot publish snapshot. The directory must support hard links.');
-            }
-
-            return false;
+            return @link($temporary, $file);
         } finally {
             if (! @unlink($temporary)) {
                 throw new RuntimeException('Cannot remove temporary snapshot.');
@@ -122,9 +120,13 @@ final readonly class Snapshots
         }
     }
 
-    private function read(string $file): float
+    private function read(string $file): ?float
     {
-        if (is_link($file) || ! is_file($file)) {
+        $type = @filetype($file);
+        if ($type === false && ! file_exists($file)) {
+            return null;
+        }
+        if ($type !== 'file') {
             throw new RuntimeException('Cannot read snapshot. Expected a regular file.');
         }
 

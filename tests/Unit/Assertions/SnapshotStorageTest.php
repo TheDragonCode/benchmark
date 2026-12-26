@@ -95,3 +95,45 @@ test('a file blocking directory creation is preserved', function () {
     expect(fn () => ($this->save)($blocker, [[1]]))->toThrow(RuntimeException::class, 'snapshot')
         ->and(file_get_contents($blocker))->toBe('unchanged');
 });
+
+test('a failed comparison at one call site does not affect a second site', function () {
+    $assert = TimedBenchmark::withTimes(['foo' => [100]])->snapshots($this->dir)->toAssert();
+    $first  = fn () => $assert->toBeRegressionTime(0);
+    $second = fn () => $assert->toBeRegressionTime(0);
+    $first();
+    [$file] = $this->snapshots->files();
+    $second();
+    $files = $this->snapshots->files();
+    $lower = file_get_contents(__DIR__ . '/../../Fixtures/snapshots/Collector-0.snap');
+    file_put_contents($file, $lower);
+
+    expect($files)->toHaveCount(2)
+        ->and($first)->toThrow(AssertionError::class, 'p50')
+        ->and($second())->toBe($assert)
+        ->and(file_get_contents($file))->toBe($lower)
+        ->and($this->snapshots->files())->toBe($files);
+});
+
+test('legacy names requiring encoding cannot silently start a new baseline', function () {
+    $save = $this->save;
+    $save($this->dir, [[1]]);
+    [$file] = $this->snapshots->files();
+    $legacy = dirname($file) . '/Foo.snap';
+    $bytes  = file_get_contents(__DIR__ . '/../../Fixtures/snapshots/average-5.x.snap');
+    file_put_contents($legacy, $bytes);
+
+    expect(fn () => $save($this->dir, ['Foo' => [2]]))->toThrow(RuntimeException::class, 'snapshot')
+        ->and(file_get_contents($legacy))->toBe($bytes)
+        ->and($this->snapshots->files())->toHaveCount(2);
+});
+
+test('a reduced PHP serialization precision cannot round a baseline', function () {
+    $previous = ini_set('serialize_precision', '3');
+    try {
+        ($this->save)($this->dir, [[19.28901234]]);
+        [$file] = $this->snapshots->files();
+        expect(json_decode(file_get_contents($file), true)['time'])->toBe(19.28901234);
+    } finally {
+        ini_set('serialize_precision', $previous);
+    }
+});
