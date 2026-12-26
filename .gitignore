@@ -1,6 +1,8 @@
 /.idea
 /vendor
 
+/.codex/environments
+
 /.cache
 /.DS_Store
 /.benchmarks
