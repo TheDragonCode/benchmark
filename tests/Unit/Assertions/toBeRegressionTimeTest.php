@@ -2,30 +2,58 @@
 
 declare(strict_types=1);
 
-test('success less than', function () {
-    benchmark()
-        ->snapshots(__DIR__ . '/../../.benchmarks')
-        ->toAssert()
-        ->toBeRegressionTime(15);
+use Tests\Fixtures\snapshots\Snapshots;
+use Tests\Fixtures\TimedBenchmark;
 
-    expect(true)->toBeTrue();
+beforeEach(function () {
+    $this->snapshots = new Snapshots;
+    $this->check     = fn (array $times, float $max = 15) => TimedBenchmark::withTimes($times)
+        ->snapshots(directory: $this->snapshots->path)->toAssert()->toBeRegressionTime(max: $max);
 });
 
-test('success equals', function () {
-    benchmark()
-        ->snapshots(__DIR__ . '/../../.benchmarks')
-        ->toAssert()
-        ->toBeRegressionTime(15);
-
-    expect(true)->toBeTrue();
+afterEach(function () {
+    $this->snapshots->clean();
 });
 
-test('failure greater than', function () {
-    benchmark()
-        ->snapshots(__DIR__ . '/../../.benchmarks')
-        ->toAssert()
-        ->toBeRegressionTime(15);
-})->throws(
-    AssertionError::class,
-    'The time regression value must be less than or equal to 15%. Current value: 209913.87%.'
-);
+test('one baseline per key, unchanged after success or failure', function () {
+    $check = $this->check;
+    $check(['foo' => [100]]);
+    $files = $this->snapshots->files();
+    expect($files)->toHaveCount(1)->and(basename($files[0]))->toBe('foo.snap');
+    $original = file_get_contents($files[0]);
+
+    $check(['foo' => [90]]);
+    $check(['foo' => [115], 'bar' => [1.0000123456789]]);
+    expect($this->snapshots->files())->toHaveCount(2)
+        ->and(fn () => $check(['foo' => [116]]))->toThrow(AssertionError::class, '16%')
+        ->and(fn () => $check(['bar' => [1.000012345679]], 0))->toThrow(AssertionError::class)
+        ->and(file_get_contents($files[0]))->toBe($original);
+});
+
+test('a zero baseline allows only zero for any finite tolerance', function () {
+    $check = $this->check;
+    $check([[0]]);
+    $check([[0]], 0);
+    expect(fn () => $check([[0.000001]], PHP_FLOAT_MAX))->toThrow(AssertionError::class);
+});
+
+test('median and tail checks are independent', function () {
+    $check = $this->check;
+    $first = $check([[...array_fill(0, 99, 1), 500]], 0);
+    expect($first->toBeP95Time(till: 50))->toBe($first);
+
+    $next = $check([[...array_fill(0, 94, 1), ...array_fill(0, 6, 500)]], 0);
+    expect(fn () => $next->toBeP95Time(till: 50))->toThrow(AssertionError::class, 'p95');
+});
+
+test('never treats a serialized average as a median', function () {
+    $check = $this->check;
+    $check([[100]]);
+    [$file] = $this->snapshots->files();
+    $legacy = file_get_contents(__DIR__ . '/../../Fixtures/snapshots/average-5.x.snap');
+    file_put_contents($file, $legacy);
+
+    expect(fn () => $check([[100]]))->toThrow(RuntimeException::class, 'snapshot')
+        ->and(file_get_contents($file))->toBe($legacy)
+        ->and($this->snapshots->files())->toBe([$file]);
+});
