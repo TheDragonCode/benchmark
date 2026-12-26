@@ -408,17 +408,10 @@ new Benchmark()
 
 This package is licensed under the [MIT License](LICENSE).
 
-
-[badge_build]:          https://img.shields.io/github/actions/workflow/status/TheDragonCode/benchmark/tests.yml?style=flat-square
-
-[badge_downloads]:      https://img.shields.io/packagist/dt/dragon-code/benchmark.svg?style=flat-square
-
-[badge_license]:        https://img.shields.io/packagist/l/dragon-code/benchmark.svg?style=flat-square
-
-[badge_stable]:         https://img.shields.io/github/v/release/TheDragonCode/benchmark?label=stable&style=flat-square
-
-[link_build]:           https://github.com/TheDragonCode/benchmark/actions
-
-[link_license]:         LICENSE
-
-[link_packagist]:       https://packagist.org/packages/dragon-code/benchmark
+[badge_build]: https://img.shields.io/github/actions/workflow/status/TheDragonCode/benchmark/tests.yml?style=flat-square
+[badge_downloads]: https://img.shields.io/packagist/dt/dragon-code/benchmark.svg?style=flat-square
+[badge_license]: https://img.shields.io/packagist/l/dragon-code/benchmark.svg?style=flat-square
+[badge_stable]: https://img.shields.io/github/v/release/TheDragonCode/benchmark?label=stable&style=flat-square
+[link_build]: https://github.com/TheDragonCode/benchmark/actions
+[link_license]: LICENSE
+[link_packagist]: https://packagist.org/packages/dragon-code/benchmark

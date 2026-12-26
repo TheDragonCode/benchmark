@@ -100,7 +100,7 @@ If your project relied on `dragon-code/support` or `symfony/console` being pulle
 All service classes now have a `Service` suffix:
 
 | Before (3.x)                | After (4.x)                        |
-|-----------------------------|------------------------------------|
+| --------------------------- | ---------------------------------- |
 | `Services\Arr`              | Removed                            |
 | `Services\MeasurementError` | `Services\MeasurementErrorService` |
 | `Services\Memory`           | `Services\MemoryService`           |
@@ -112,7 +112,7 @@ All service classes now have a `Service` suffix:
 All view classes now have a `View` suffix:
 
 | Before (3.x)       | After (4.x)            |
-|--------------------|------------------------|
+| ------------------ | ---------------------- |
 | `View\ProgressBar` | `View\ProgressBarView` |
 | `View\Table`       | `View\TableView`       |
 
