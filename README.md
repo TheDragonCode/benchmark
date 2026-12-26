@@ -5,408 +5,140 @@
     <img src="https://banners.beyondco.de/Benchmark.png?pattern=topography&style=style_2&fontSize=100px&md=1&showWatermark=1&theme=light&packageManager=composer+require+--dev&packageName=dragon-code%2Fbenchmark&description=Simple+comparison+of+code+execution+speed+between+different+options&images=https%3A%2F%2Fwww.php.net%2Fimages%2Flogos%2Fnew-php-logo.svg" alt="Benchmark">
 </picture>
 
-[![Stable Version][badge_stable]][link_packagist]
-[![Total Downloads][badge_downloads]][link_packagist]
-[![Github Workflow Status][badge_build]][link_build]
-[![License][badge_license]][link_license]
+[![Stable Version][badge_stable]][link_packagist] [![Total Downloads][badge_downloads]][link_packagist] [![GitHub Workflow Status][badge_build]][link_build] [![License][badge_license]][link_license]
 
-## Installation
+> Compare PHP functions by median time, 95th percentile and longest call.
 
-```bash
-composer require dragon-code/benchmark --dev
-```
-
-## Usage
-
-> [!NOTE]
->
-> When more than 9 iterations are used, the top and bottom 10% of results are excluded from the average calculation,
-> producing cleaner data less dependent on external factors.
+Run `composer require dragon-code/benchmark --dev` with PHP 8.3 or later in the 8.x series and `ext-mbstring`.
+Save this example as `compare.php` next to `vendor/` and run `php compare.php`.
 
 ```php
+<?php
+
 use function DragonCode\Benchmark\bench;
 
-bench()
+require __DIR__ . '/vendor/autoload.php';
+
+$add = static fn (int $sum, int $value): int => $sum + $value;
+$benchmark = bench()->warmup(count: 2)->iterations(count: 100)
+    ->beforeEach(static fn (int|string $name, int $iteration) => range(1, 1000 + $iteration))
     ->compare(
-        foo: fn () => /* some code */,
-        bar: fn () => /* some code */,
-    )
-    ->toConsole();
-```
-
-You can use both the `bench()` helper function and the `Benchmark` class (`new Benchmark()` or `Benchmark::make()`).
-
-Callbacks can be passed as an array or as arguments, with or without named keys:
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-// As named arguments
-new Benchmark()->compare(
-    foo: fn () => /* some code */,
-    bar: fn () => /* some code */,
-)->toConsole();
-
-// As an associative array
-bench()->compare([
-    'foo' => fn () => /* some code */,
-    'bar' => fn () => /* some code */,
-])->toConsole();
-```
-
-Example output:
-
-```bash
-+-------+-------------------------+-------------------------+
-| #     | foo                     | bar                     |
-+-------+-------------------------+-------------------------+
-| min   | 14.3472 ms - 0 bytes    | 14.3657 ms - 0 bytes    |
-| max   | 15.7684 ms - 0 bytes    | 15.7249 ms - 0 bytes    |
-| avg   | 15.0967475 ms - 0 bytes | 14.9846725 ms - 0 bytes |
-| total | 1207.7398 ms - 0 bytes  | 1198.7738 ms - 0 bytes  |
-+-------+-------------------------+-------------------------+
-| order | 2                       | 1                       |
-+-------+-------------------------+-------------------------+
-```
-
-### Iterations Count
-
-By default, the benchmark performs 100 iterations per callback. Use the `iterations` method to change this.
-The current iteration number is available as a callback parameter:
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->iterations(5)
-    ->compare(
-        foo: fn (int $iteration) => /* some code */,
-        bar: fn (int $iteration) => /* some code */,
-    )
-    ->toConsole();
-```
-
-### Warm-up
-
-Use the `warmup` method to run each callback a few times before the measured iterations. Warm-up runs behave
-identically to regular ones (`beforeEach` / `afterEach` are invoked, the progress bar advances), but their
-time and memory are not included in the final statistics.
-
-This stabilizes results by absorbing one-time costs such as cold caches, JIT/opcache priming and lazy autoloading.
-
-Disabled by default.
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->warmup(3) // run 3 warm-up iterations per callback before measuring
-    ->compare(
-        foo: fn () => /* some code */,
-        bar: fn () => /* some code */,
+        sum: static fn (int $iteration, array $values) => array_sum($values),
+        reduce: static fn (int $iteration, array $values) => array_reduce($values, $add, 0),
     );
+
+$benchmark->toConsole();
 ```
 
-### Round Precision
+One run produced this table on standard error (stderr). Your timings will vary.
 
-Use the `round` method to set the number of decimal places in console output:
+```text
++-------+-----------+-----------+
+| #     | sum       | reduce    |
++-------+-----------+-----------+
+| n     | 100       | 100       |
+| p50   | 3.100 µs  | 28.900 µs |
+| p95   | 4.700 µs  | 44.450 µs |
+| max   | 11.400 µs | 69.600 µs |
++-------+-----------+-----------+
+| order | 1         | 2         |
++-------+-----------+-----------+
+```
+
+Both cases sum the same numbers per round. Array creation happens outside the timer.
+
+| Guide | What it covers |
+| --- | --- |
+| [Results](#reading-the-table) | Percentiles, pauses and units |
+| [Callbacks](#cases-and-hooks) | Inputs, warm-up and execution order |
+| [Checks](#checking-results) | Reusing results and setting limits |
+| [Upgrading from 5.x](UPGRADING.md#from-5x) | API changes and replacing old baselines |
+
+## Reading the table
+
+| Row | Meaning |
+| --- | --- |
+| `n` | Number of measured calls per case, excluding warm-up. Available as `sampleCount`. |
+| `p50` | Median. For an even count, the mean of the two middle times. |
+| `p95` | Estimated 95th percentile. Roughly 5% of calls fall above it, depending on ties and sample size. |
+| `max` | Longest measured call, including any pause during that call. |
+| `order` | Rank by unrounded `p50`, fastest first. Ties follow registration order. |
+
+Columns stay in registration order. Each time cell uses `ns`, `µs`, `ms` or `s`, switching at 1 µs, 1 ms and 1 s.
+Times round half up to three decimals. A rounded `1000.000` moves up one unit if possible. Timer overhead can dominate short calls.
+
+The calculation uses every measured call. For sorted times `x` indexed from zero, type 7 interpolation uses
+`h = (n − 1) × q` with `q = 0.50` or `0.95`. Start at `x[floor(h)]` and move the fractional part of `h`
+towards `x[ceil(h)]`. The interpolated time may fall between two observations.
+
+Consider 100 calls that each take 1 ms except for a few that take 500 ms.
+
+| Calls taking 500 ms | p50 | p95 | max |
+| ---: | ---: | ---: | ---: |
+| 1 | 1 ms | 1 ms | 500 ms |
+| 5 | 1 ms | 25.95 ms | 500 ms |
+| 6 | 1 ms | 500 ms | 500 ms |
+
+Only `max` reveals the single pause. It cannot explain the cause or predict a future upper bound.
+With few samples, one observation can move `p95` substantially. With one sample, all three times are equal.
+
+## Cases and hooks
+
+`bench()`, `new DragonCode\Benchmark\Benchmark()` and `DragonCode\Benchmark\Benchmark::make()` each create a fresh benchmark.
+Pass closures as positional, named or mixed arguments, or as one array. For example, `compare($a, bar: $b)`
+and `compare([0 => $a, 'bar' => $b])` register the same keys. Reusing a key replaces its closure in place.
+Numeric keys stay intact. An invalid array entry throws `ValueIsNotCallableException` and leaves earlier cases intact.
+
+The default is 100 measured rounds and no warm-up. `warmup()` selects one warm-up round.
+Both `iterations($count)` and `warmup($count)` normalize the count with `max(1, abs($count))`, so `warmup(0)` also selects one.
+
+| Step | When it runs |
+| --- | --- |
+| `before($name)` | Once per case in registration order, before any rounds |
+| `beforeEach($name, $iteration)` | Before every call, including warm-up. Its return value becomes `$prepared`. |
+| `callback($iteration, $prepared)` | Once per case per round. Only this call is timed. The default input is `null`. |
+| `afterEach($name, $iteration, $time)` | After each call, including warm-up, with the unrounded time in milliseconds |
+| `after($name)` | Once per case in registration order, after all rounds |
+
+Hooks are optional. Closures may omit trailing parameters. Use `beforeEach` and `afterEach` to isolate calls.
+An exception stops the run and propagates to the caller. The next attempt starts from the first round.
+
+For A, B and C, `warmup(2)->iterations(3)` runs `ABC → BCA` on rounds 1–2 and `ABC → BCA → CAB` on rounds 3–5.
+Rotation restarts after warm-up. The iteration number continues, and each case contributes three measurements.
+
+## Checking results
+
+Append this to `compare.php`. The first call to `toData()`, `toConsole()` or `toAssert()` runs the benchmark.
+All three reuse the completed run. Each `toConsole()` prints the table once.
 
 ```php
-new Benchmark()
-    ->round(2)
-    ->compare(
-        foo: fn () => /* some code */,
-        bar: fn () => /* some code */,
-    )
-    ->toConsole();
+$row = $benchmark->toData()['sum'];
+$typicalMs = $row->p50->time;
+
+$benchmark->snapshots(directory: __DIR__ . '/.benchmarks')->toAssert()
+    ->toBeP50Time(from: 0, till: 10)
+    ->toBeP95Time(till: 50)
+    ->toBeMaxTime(till: 100)
+    ->toBeRegressionTime(max: 15);
 ```
 
-```bash
-+-------+----------------------+----------------------+
-| #     | foo                  | bar                  |
-+-------+----------------------+----------------------+
-| min   | 14.58 ms - 0 bytes   | 14.38 ms - 0 bytes   |
-| max   | 15.55 ms - 0 bytes   | 15.71 ms - 0 bytes   |
-| avg   | 15.01 ms - 0 bytes   | 15.1 ms - 0 bytes    |
-| total | 1201.09 ms - 0 bytes | 1207.76 ms - 0 bytes |
-+-------+----------------------+----------------------+
-| order | 1                    | 2                    |
-+-------+----------------------+----------------------+
-```
+`toData()` returns immutable `ResultData` objects keyed by case. Read `p50->time`, `p95->time` and `max->time` in unrounded milliseconds.
+Choose limits in milliseconds for your workload. Each check covers every case and throws `AssertionError` on failure.
+Both `from` and `till` are inclusive and optional. The default lower bound is zero, with no upper bound.
 
-### Deviation Values
+`toBeRegressionTime(max: 15)` allows **15% growth in p50**. With a 100 ms baseline, this check passes at 115 ms and fails at 116 ms.
+A zero baseline only accepts zero. The six pauses above leave the median unchanged but fail `toBeP95Time(till: 50)`.
 
-Use the `deviations` method to measure the deviation between results. All loops will repeat the specified number of
-times, and the output will include a `deviation` row:
+The first regression check creates a missing `.snap` file per case. Later checks read it without updating it.
+The default directory is `./.benchmarks`. The calling file, line and case key identify the baseline.
+Creation requires a writable filesystem with hard links. [Review new baselines before using them in continuous integration (CI)](UPGRADING.md#rebuild-regression-baselines).
 
-```php
-new Benchmark()
-    ->deviations(4)
-    ->compare(
-        foo: fn () => /* some code */,
-        bar: fn () => /* some code */,
-    )
-    ->toConsole();
-```
-
-```bash
-+------------------+----------------------+-----------------------+
-| #                | foo                  | bar                   |
-+------------------+----------------------+-----------------------+
-| min              | 0.0011 ms - 0 bytes  | 0.0009 ms - 0 bytes   |
-| max              | 0.0111 ms - 0 bytes  | 0.0082 ms - 0 bytes   |
-| avg              | 0.00453 ms - 0 bytes | 0.002715 ms - 0 bytes |
-| total            | 0.0906 ms - 0 bytes  | 0.0543 ms - 0 bytes   |
-+------------------+----------------------+-----------------------+
-| order            | 2                    | 1                     |
-+------------------+----------------------+-----------------------+
-| deviation time   | +0.002768            | +0.000919             |
-| deviation memory | 0                    | 0                     |
-+------------------+----------------------+-----------------------+
-```
-
-### Callbacks
-
-You can register callbacks to run before/after the entire benchmark loop or before/after each iteration:
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->before(fn (int|string $name) => /* once before all iterations of a callback */)
-    ->beforeEach(fn (int|string $name, int $iteration) => /* before each iteration */)
-    ->after(fn (int|string $name) => /* once after all iterations of a callback */)
-    ->afterEach(fn (int|string $name, int $iteration) => /* after each iteration */)
-    ->compare(
-        fn () => /* some code */,
-        fn () => /* some code */,
-    )
-    ->toConsole();
-```
-
-The result of `beforeEach` is passed to the compare callback:
-
-```php
-new Benchmark()
-    ->beforeEach(fn (int|string $name, int $iteration) => /* prepare data */)
-    ->compare(
-        fn (mixed $before) => /* use $before */,
-        fn (mixed $before) => /* use $before */,
-    )
-    ->toConsole();
-```
-
-### Results
-
-#### toConsole
-
-Outputs results to the console:
-
-```php
-new Benchmark()
-    ->round(2)
-    ->compare(
-        foo: static fn () => /* some code */,
-        bar: static fn () => /* some code */,
-    )
-    ->toConsole();
-```
-
-```bash
-+-------+----------------------+----------------------+
-| #     | foo                  | bar                  |
-+-------+----------------------+----------------------+
-| min   | 14.68 ms - 0 bytes   | 14.56 ms - 0 bytes   |
-| max   | 15.69 ms - 0 bytes   | 15.64 ms - 0 bytes   |
-| avg   | 15.13 ms - 0 bytes   | 15.07 ms - 0 bytes   |
-| total | 1210.38 ms - 0 bytes | 1205.26 ms - 0 bytes |
-+-------+----------------------+----------------------+
-| order | 2                    | 1                     |
-+-------+----------------------+----------------------+
-```
-
-With deviation values:
-
-```bash
-+------------------+-----------------------+---------------------+
-| #                | foo                   | bar                 |
-+------------------+-----------------------+---------------------+
-| min              | 15.68 ms - 202 bytes  | 2.35 ms - 102 bytes |
-| max              | 112.79 ms - 209 bytes | 9.76 ms - 109 bytes |
-| avg              | 53.03 ms - 205 bytes  | 5.94 ms - 105 bytes |
-| total            | 1696.81 ms - 6.42 KB  | 190.17 ms - 3.30 KB |
-+------------------+-----------------------+---------------------+
-| order            | 2                     | 1                   |
-+------------------+-----------------------+---------------------+
-| deviation time   | +0.100715             | +0.114023           |
-| deviation memory | 0                     | 0                   |
-+------------------+-----------------------+---------------------+
-```
-
-#### toData
-
-Returns results as an array of `DragonCode\Benchmark\Data\ResultData` DTO objects:
-
-```php
-return new Benchmark()
-    ->deviations()
-    ->compare(
-        foo: fn () => /* some code */,
-        bar: fn () => /* some code */,
-    )
-    ->toData();
-```
-
-```bash
-array:2 [
-  "foo" => DragonCode\Benchmark\Data\ResultData {#23
-    +min: DragonCode\Benchmark\Data\MetricData {#64
-      +time: 0.001
-      +memory: 0.0
-    }
-    +max: DragonCode\Benchmark\Data\MetricData {#65
-      +time: 0.0036
-      +memory: 0.0
-    }
-    +avg: DragonCode\Benchmark\Data\MetricData {#66
-      +time: 0.0024209375
-      +memory: 0.0
-    }
-    +total: DragonCode\Benchmark\Data\MetricData {#67
-      +time: 0.7747
-      +memory: 0.0
-    }
-    +deviation: DragonCode\Benchmark\Data\DeviationData {#68
-      +percent: DragonCode\Benchmark\Data\MetricData {#69
-        +time: 0.0007048383984778
-        +memory: 0.0
-      }
-    }
-  }
-  "bar" => DragonCode\Benchmark\Data\ResultData {#70
-    +min: DragonCode\Benchmark\Data\MetricData {#71
-      +time: 0.001
-      +memory: 0.0
-    }
-    +max: DragonCode\Benchmark\Data\MetricData {#72
-      +time: 0.0032
-      +memory: 0.0
-    }
-    +avg: DragonCode\Benchmark\Data\MetricData {#73
-      +time: 0.00242875
-      +memory: 0.0
-    }
-    +total: DragonCode\Benchmark\Data\MetricData {#74
-      +time: 0.7772
-      +memory: 0.0
-    }
-    +deviation: DragonCode\Benchmark\Data\DeviationData {#75
-      +percent: DragonCode\Benchmark\Data\MetricData {#76
-        +time: 0.00061642429076895
-        +memory: 0.0
-      }
-    }
-  }
-]
-```
-
-#### toAssert
-
-Validates benchmark results against expected thresholds. Both `from` and `till` parameters are optional — use one or both:
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->compare(/* ... */)
-    ->toAssert()
-
-    ->toBeMinTime(from: 0.5, till: 3)       // between 0.5 and 3 ms
-    ->toBeMaxTime(from: 0.5, till: 3)       // between 0.5 and 3 ms
-    ->toBeAvgTime(from: 0.5, till: 3)       // between 0.5 and 3 ms
-    ->toBeTotalTime(from: 0.5, till: 9)     // between 0.5 and 9 ms
-
-    ->toBeMinMemory(from: 0, till: 1024)    // between 0 and 1024 bytes
-    ->toBeMaxMemory(from: 0, till: 1024)    // between 0 and 1024 bytes
-    ->toBeAvgMemory(from: 0, till: 1024)    // between 0 and 1024 bytes
-    ->toBeTotalMemory(from: 0, till: 4096)  // between 0 and 4096 bytes
-
-    ->toBeDeviationTime(from: -0.5, till: 0.5)   // deviation between -0.5% and 0.5%
-    ->toBeDeviationMemory(from: -2.5, till: 2.5); // deviation between -2.5% and 2.5%
-```
-
-### Regression Testing
-
-Detects performance regressions by comparing current results to a saved baseline (snapshot).
-
-#### How To Work
-
-- **First run:** no `.snap` files exist — results are written to disk, no check is performed.
-- **Next runs:** results are compared to the snapshot; exceeding `$max` percent throws an `AssertionError`.
-- **Location:** snapshots are stored per call site (subdirectory derived from the caller file and line).
-
-> [!NOTE]
->
-> Delete the corresponding `.snap` files to reset the baseline — the next run will recreate them.
-
-#### Configuring the Snapshot Directory
-
-Set the snapshot directory via `snapshots()`. Default: `./.benchmarks`.
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->snapshots(directory: __DIR__ . '/.benchmarks')
-    // ...
-    ->toAssert()
-    ->toBeRegressionTime(max: 10)
-    ->toBeRegressionMemory(max: 10);
-```
-
-> [!TIP]
->
-> Commit the generated snapshot files to version control to keep regression checks consistent across environments and CI.
-
-#### toBeRegressionTime
-
-Fails if execution time exceeds the snapshot by more than `$max` percent.
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    // ...
-    ->toAssert()
-    ->toBeRegressionTime(max: 15); // allow up to 15% time regression
-```
-
-#### toBeRegressionMemory
-
-Fails if memory usage exceeds the snapshot by more than `$max` percent.
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    // ...
-    ->toAssert()
-    ->toBeRegressionMemory(max: 15); // allow up to 15% memory regression
-```
-
-### Disable Progress Bar
-
-```php
-use DragonCode\Benchmark\Benchmark;
-
-new Benchmark()
-    ->disableProgressBar()
-    // ...
-```
+Changing cases, counts or hooks triggers a fresh run on the next read. `snapshots()` redirects future `toAssert()` calls without rerunning cases.
+With no cases, `toData()` returns `[]`, `toConsole()` prints `[INFO] No comparisons were made.` and `toAssert()` throws `NoComparisonsException`.
 
 ## License
 
-This package is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE)
 
 [badge_build]: https://img.shields.io/github/actions/workflow/status/TheDragonCode/benchmark/tests.yml?style=flat-square
 [badge_downloads]: https://img.shields.io/packagist/dt/dragon-code/benchmark.svg?style=flat-square

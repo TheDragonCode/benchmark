@@ -1,5 +1,99 @@
 # Upgrading
 
+## From 5.x
+
+The [quick start](README.md) shows the current API. Keep using `bench()`, `Benchmark::make()` or `new Benchmark()`.
+Back up your existing `.snap` files before running regression checks with this release.
+
+### Requirements and integration
+
+- The minimum PHP version rises from 8.2 to 8.3 (`^8.3`). Enable `ext-mbstring` for native `mb_str_pad()`.
+- The package no longer requires `symfony/polyfill-php85`. Declare it in your project if another part of your code relies on it.
+- For contributors, the minimum development versions are Pest 4.7.8, Laravel Pint 1.33 and `llm/skills` 1.23.1.
+  Pest 3 support and the direct development dependency on `symfony/var-dumper` have been removed.
+- Remove constructor injections such as `runner:`, `view:`, `callbacks:`, `collector:`, `result:`, `transformer:`, `deviation:` and `snapshot:`.
+  Use the public hooks, `snapshots()` and result methods. Tests that inject old services or inspect their private state need updating.
+- Pass closures directly or as a single array. An invalid entry rejects the whole registration.
+  `ValueIsNotCallableException` still extends `TypeError` and now uses the standard exception constructor.
+
+### Update hooks and shared state
+
+The runner used to finish all calls for A before starting B. It now runs `before($name)` for all cases in registration order,
+then one call per case per round, then every `after($name)` in registration order.
+With A and B, three measured rounds run `AB → BA → AB`. The first measured round starts with A regardless of warm-up.
+
+State created in `before('A')` can still exist when `before('B')` runs. Keep resources keyed by case or create and release
+them in `beforeEach` and `afterEach`. Both run during warm-up too. Exceptions stop the run, including any remaining hooks.
+
+- `beforeEach($name, $iteration)` supplies the **second** argument to `callback($iteration, $prepared)`.
+  The one-based round number includes warm-up and is shared by every case in a round.
+- Remove the fourth argument `$memory` from `afterEach`. It now receives `($name, $iteration, $time)` with unrounded milliseconds.
+- The library no longer measures RAM or forces garbage collection before a call. Remove `disableProgressBar()` and `round()`.
+  Only `toConsole()` produces library output. It sends one final table or the empty-case message to stderr, with no progress bar.
+
+### Replace averages and deviations
+
+If you used `deviations(4)->iterations(100)` and read `$results['sum']->avg->time`, decide what you want to measure.
+For 400 individual samples of a typical call and its slower tail, use the following script next to `vendor/`.
+
+```php
+<?php
+
+use function DragonCode\Benchmark\bench;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$benchmark = bench()->iterations(400)
+    ->beforeEach(static fn () => range(1, 1000))
+    ->compare(sum: static fn (int $iteration, array $values) => array_sum($values));
+
+$row = $benchmark->toData()['sum'];
+$medianMs = $row->p50->time;
+$tailMs = $row->p95->time;
+
+$benchmark->snapshots(directory: __DIR__ . '/.benchmarks-p50')->toAssert()
+    ->toBeP95Time(till: 50)
+    ->toBeRegressionTime(max: 15);
+```
+
+`deviations()` used to repeat whole runs. A single set of 400 calls measures the distribution of individual durations.
+It cannot tell you how much separate runs differ. To study that variation, run independent benchmarks and compare their results.
+
+| In 5.x | How to migrate |
+| --- | --- |
+| `avg` and `toBeAvgTime()` | Use `p50` and `toBeP50Time()` for typical latency. Recalibrate thresholds against the median. |
+| `max` and `toBeMaxTime()` | Recheck limits. The maximum now includes every measured pause. |
+| `min`, `total`, `toBeMinTime()`, `toBeTotalTime()` | Removed. Use `afterEach` to collect individual times if needed, excluding the warm-up rounds yourself. |
+| `deviation`, `DeviationData`, `DeviationsNotCalculatedException`, `toBeDeviationTime()` | Removed. Use `p95` and `toBeP95Time()` for slow calls within a run. |
+| `MetricData::$memory` | Removed. `MetricData` now exposes only `time` in milliseconds. |
+
+Remove all six memory checks — `toBeMinMemory()`, `toBeMaxMemory()`, `toBeAvgMemory()`, `toBeTotalMemory()`,
+`toBeDeviationMemory()` and `toBeRegressionMemory()`.
+
+Version 5.x trimmed 10% at each end for samples of at least ten calls. The new calculation uses every call after warm-up.
+`sampleCount` gives the number of such calls. Rankings use the unrounded median, with ties in registration order.
+For machine-readable results, use `toData()`. Console units now vary per cell and display three decimal places.
+
+### Rebuild regression baselines
+
+`toBeRegressionTime(max: 15)` now allows a 15% increase over a saved **median**. A serialized 5.x average cannot supply that median.
+The separate 50 ms limit above applies to `p95`. Choose both limits from representative runs on your target environment.
+
+1. Keep the 5.x backup. Select a fresh, writable directory such as `.benchmarks-p50` in the example.
+   Creating snapshots requires filesystem support for hard links. Existing files are never automatically rewritten or deleted.
+2. Run a known-good revision with the new benchmark code, representative inputs and the same working directory you will use in continuous integration (CI).
+   The first regression check creates each missing baseline without comparing that case.
+3. Review the generated files. For a call on line 30 of `tests/Speed.php` with key `sum`, the default path is
+   `./.benchmarks/tests/Speed_30/sum.snap`. Some keys, including names with path separators, are encoded as hashes.
+   Changing the directory, calling file, line or case key can select a new baseline.
+4. Verify that every expected case has a version 1 JSON snapshot with `metric` set to `p50`, `unit` to `ms`,
+   `method` to `type7` and a plausible `time`. Repeat the run from the same call site and confirm the files stay unchanged.
+5. Review the diff before committing these baselines. Check CI for unexpected new files,
+   since a missing file starts a baseline and can hide a regression.
+
+An incompatible, unreadable or damaged snapshot raises `RuntimeException`. Keep it for investigation.
+A failed time limit raises `AssertionError`. To replace a baseline deliberately, keep a backup and repeat the steps above.
+
 ## From 3 to 4
 
 ### High Impact Changes
