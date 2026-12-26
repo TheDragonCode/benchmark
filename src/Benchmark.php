@@ -9,7 +9,9 @@ use const STDERR;
 
 use Closure;
 use DragonCode\Benchmark\Data\ResultData;
+use DragonCode\Benchmark\Exceptions\NoComparisonsException;
 use DragonCode\Benchmark\Exceptions\ValueIsNotCallableException;
+use DragonCode\Benchmark\Services\AssertService;
 use DragonCode\Benchmark\Services\Table;
 
 use function abs;
@@ -123,6 +125,16 @@ class Benchmark
     public function toData(): array
     {
         return $this->results ??= $this->run();
+    }
+
+    public function toAssert(): AssertService
+    {
+        $results = $this->toData();
+        if ($results === []) {
+            throw new NoComparisonsException('No comparisons were made.');
+        }
+
+        return new AssertService($results);
     }
 
     public function toConsole(): void
