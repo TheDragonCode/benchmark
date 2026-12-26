@@ -31,3 +31,23 @@ jobs:
 
             -   name: Execute tests
                 run: composer test
+
+            -   name: Check standalone consumer
+                run: |
+                    cd "$(mktemp -d)"
+                    cat > composer.json <<JSON
+                    {
+                        "name": "tests/consumer",
+                        "repositories": [
+                            {"type": "path", "url": "$GITHUB_WORKSPACE", "options": {"symlink": false}},
+                            {"packagist.org": false}
+                        ],
+                        "require": {"dragon-code/benchmark": "*@dev"}
+                    }
+                    JSON
+                    composer update --no-dev --no-interaction
+                    php "$GITHUB_WORKSPACE/tests/Integration/consumer.php" >output.txt 2>table.txt
+                    test ! -s output.txt
+                    grep -Fx '[INFO] No comparisons were made.' table.txt
+                    grep -F 'Пример' table.txt
+                    grep -F '| p95' table.txt
