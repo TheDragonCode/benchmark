@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace DragonCode\Benchmark\Services;
 
+use const DEBUG_BACKTRACE_IGNORE_ARGS;
+use const INF;
+
 use AssertionError;
 use DragonCode\Benchmark\Data\ResultData;
+
+use function debug_backtrace;
 
 final readonly class AssertService
 {
     /** @param array<int|string, ResultData> $results */
-    public function __construct(private array $results) {}
+    public function __construct(private array $results, private string $directory) {}
 
     public function toBeP50Time(?float $from = null, ?float $till = null): static
     {
@@ -25,6 +30,26 @@ final readonly class AssertService
     public function toBeMaxTime(?float $from = null, ?float $till = null): static
     {
         return $this->between('max', $from, $till);
+    }
+
+    public function toBeRegressionTime(float $max): static
+    {
+        $caller    = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+        $snapshots = new Snapshots($this->directory, $caller['file'], $caller['line']);
+        foreach ($this->results as $name => $result) {
+            $time = $result->p50->time;
+            $base = $snapshots->baseline($name, $time);
+            if ($base === null) {
+                continue;
+            }
+
+            $change = $base > 0 ? 100 * ($time - $base) / $base : ($time > 0 ? INF : 0);
+            if ($change > $max) {
+                throw new AssertionError("$name p50 was $time ms against $base ms, regression $change% exceeds $max%.");
+            }
+        }
+
+        return $this;
     }
 
     private function between(string $metric, ?float $from, ?float $till): static

@@ -134,7 +134,7 @@ class Benchmark
             throw new NoComparisonsException('No comparisons were made.');
         }
 
-        return new AssertService($results);
+        return new AssertService($results, $this->directory);
     }
 
     public function toConsole(): void
