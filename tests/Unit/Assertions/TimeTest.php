@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use DragonCode\Benchmark\Services\AssertService;
+use Tests\Fixtures\TimedBenchmark;
+
+test('all metrics accept inclusive limits in milliseconds', function (string $method, float $ms) {
+    $assert = TimedBenchmark::withTimes([[1, 3], [3, 1]])->toAssert();
+
+    expect($assert)->toBeInstanceOf(AssertService::class)
+        ->and($assert->$method(from: $ms)->$method(till: $ms)->$method($ms, $ms)->$method())->toBe($assert);
+})->with([
+    ['toBeP50Time', 2.0], ['toBeP95Time', 2.9], ['toBeMaxTime', 3.0],
+]);
+
+test('limits use raw times and identify the failing key', function (string $method, string $metric, bool $lower) {
+    $bad    = $lower ? 1.0001 : 1.0004;
+    $assert = TimedBenchmark::withTimes(['good' => [1.0002], 'second' => [$bad]])->toAssert();
+
+    try {
+        $lower ? $assert->$method(from: 1.0002) : $assert->$method(till: 1.0002);
+        test()->fail('Expected a limit violation');
+    } catch (AssertionError $e) {
+        expect($e->getMessage())->toContain($metric, 'second', "$bad ms", '1.0002 ms');
+    }
+})->with([
+    ['toBeP50Time', 'p50'], ['toBeP95Time', 'p95'], ['toBeMaxTime', 'max'],
+])->with([true, false]);
+
+test('assertions expose time metrics only', function () {
+    $assert = TimedBenchmark::withTimes([[0]])->toAssert();
+
+    expect($assert->toBeP50Time()->toBeP95Time()->toBeMaxTime())->toBe($assert);
+    foreach (get_class_methods($assert) as $method) {
+        expect($method)->not->toContain('Memory');
+    }
+});

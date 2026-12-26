@@ -26,3 +26,19 @@ test('rank uses raw medians, breaks ties by registration, and preserves column n
         ])->toConsole();
         PHP))->toBe(['', expectedTable('names')]);
 });
+
+test('each terminal method can start a single shared run', function (string $first) {
+    [$out, $err] = benchmarkOutput('$first = ' . var_export($first, true) . ';' . <<<'PHP'
+        $calls = 0;
+        $b = TimedBenchmark::withTimes(require 'tests/Fixtures/CollectorFixture.php')
+            ->beforeEach(function () use (&$calls) { $calls++; });
+        $b->$first();
+        $b->toAssert()->toBeP50Time(till: 20)->toBeP95Time(till: 114)->toBeMaxTime(till: 114);
+        $b->toData();
+        $b->toConsole();
+        echo $calls;
+        PHP);
+
+    expect($out)->toBe('20')
+        ->and($err)->toBe(str_repeat(expectedTable('collector'), $first === 'toConsole' ? 2 : 1));
+})->with(['toData', 'toConsole', 'toAssert']);
