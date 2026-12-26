@@ -2,6 +2,7 @@
 /vendor
 
 /.codex/environments
+/.ai-factory
 
 /.cache
 /.DS_Store
