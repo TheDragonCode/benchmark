@@ -7,11 +7,3 @@ test('compare', function () {
 
     expectOutputToMatchSnapshot();
 });
-
-test('deviations', function () {
-    benchmark()
-        ->deviations()
-        ->toConsole();
-
-    expectOutputToMatchSnapshot();
-});

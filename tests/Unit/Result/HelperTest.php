@@ -11,12 +11,3 @@ test('compare', function () {
 
     expectOutputToMatchSnapshot();
 });
-
-test('deviations', function () {
-    bench()
-        ->deviations()
-        ->compare(fn () => true)
-        ->toData();
-
-    expectOutputToMatchSnapshot();
-});

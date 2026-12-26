@@ -6,7 +6,4 @@ arch()->preset()->php()->ignoring([
     'debug_backtrace',
 ]);
 
-arch()->preset()->security()->ignoring([
-    'assert',
-    'unserialize',
-]);
+arch()->preset()->security();
