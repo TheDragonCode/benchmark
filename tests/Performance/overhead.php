@@ -81,8 +81,8 @@ function verifyTable(string $table, int $columns, bool $legacy): void
                 continue;
             }
 
-            $time = $legacy ? (string) $value : number_format($value, 3, '.', '');
-            check(explode(' - ', $rows[$field][$i])[0] === $time . ' ms', 'Wrong time cell');
+            $cell = $legacy ? $value . ' ms - 0 bytes' : number_format($value, 3, '.', '') . ' ms';
+            check($rows[$field][$i] === $cell, 'Wrong time cell');
         }
     }
 }
@@ -199,17 +199,12 @@ function calculation(array $samples): Closure
     return static fn () => $calculator->map($pairs);
 }
 
-function calculate(int $cases, int $size, bool $legacy): array
+function calculate(array $samples, bool $legacy, int $batch = 100): array
 {
-    $samples  = samples($cases, $size);
     $run      = calculation($samples);
     $expected = array_map(static fn ($values) => reference($values, $legacy), $samples);
 
-    if ($size === 10) {
-        verifyResults($run(), fixtureResults($legacy));
-    }
-
-    return measure($size === 10000 ? 1 : 100, $run, static fn ($result) => verifyResults($result, $expected));
+    return measure($batch, $run, static fn ($result) => verifyResults($result, $expected));
 }
 
 function legacyTable(array $rows): array
@@ -341,6 +336,9 @@ function fullRun(int $size, int $warmup, bool $silent): array
     return measure($batch, $run, static function ($data) use (&$calls, $size, $warmup, $batch) {
         verifyCalls($calls, 2, ($size + $warmup) * $batch);
         check(array_keys($data) === [0, 1], 'Unexpected case order');
+        if (! class_exists(ResultService::class)) {
+            check(array_column($data, 'sampleCount') === [$size, $size], 'Wrong number of measured calls');
+        }
         $calls = [0, 0];
     });
 }
@@ -357,8 +355,15 @@ function runScenarios(array $groups, bool $legacy): array
                 }
                 break;
             case 'P2':
+                verifyResults(calculation(samples(2, 10))(), fixtureResults($legacy));
+                $results['P2.controls'] = calculate([
+                    [0], [7], [1, 3], [4, 1, 3, 2], [1, 1, 1, 9, 10], range(1, 10), range(1, 20),
+                    [...array_fill(0, 99, 1), 500],
+                    [...array_fill(0, 95, 1), ...array_fill(0, 5, 500)],
+                    [...array_fill(0, 94, 1), ...array_fill(0, 6, 500)],
+                ], $legacy);
                 foreach ([[2, 10], [2, 20], [2, 100], [20, 10000]] as [$count, $size]) {
-                    $results["P2.$count.$size"] = calculate($count, $size, $legacy);
+                    $results["P2.$count.$size"] = calculate(samples($count, $size), $legacy, $size === 10000 ? 1 : 100);
                 }
                 break;
             case 'P3':

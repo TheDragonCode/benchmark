@@ -52,7 +52,7 @@ class Benchmark
 
     private ?AssertService $assertions = null;
 
-    private bool $changed = false;
+    private bool $changed = true;
 
     public static function make(): static
     {
@@ -173,10 +173,12 @@ class Benchmark
 
     private function invalidate(): static
     {
-        $this->assertions = null;
-        $this->changed    = true;
-        $this->results    = null;
-        $this->table      = null;
+        if (! $this->changed) {
+            $this->changed    = true;
+            $this->assertions = null;
+            $this->results    = null;
+            $this->table      = null;
+        }
 
         return $this;
     }
