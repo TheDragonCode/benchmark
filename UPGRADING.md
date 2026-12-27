@@ -29,7 +29,7 @@ them in `beforeEach` and `afterEach`. Both run during warm-up too. Exceptions st
   The one-based round number includes warm-up and is shared by every case in a round.
 - Remove the fourth argument `$memory` from `afterEach`. It now receives `($name, $iteration, $time)` with unrounded milliseconds.
 - The library no longer measures RAM or forces garbage collection before a call. Remove `disableProgressBar()` and `round()`.
-  Only `toConsole()` produces library output. It sends one final table or the empty-case message to stderr, with no progress bar.
+  Only `toConsole()` produces output. It writes one final table or the empty-case message to `stdout`, with no progress bar.
 
 ### Replace averages and deviations
 

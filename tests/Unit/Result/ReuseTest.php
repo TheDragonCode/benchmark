@@ -98,7 +98,8 @@ test('an in-flight change also invalidates derived output', function () {
         echo $count;
         PHP);
 
-    expect($out)->toBe('3')->and($err)->toContain('| n     | 1 ', '| n     | 2 ');
+    expect($out)->toContain('| n     | 1 ', '| n     | 2 ')->toEndWith(PHP_EOL . '3')
+        ->and($err)->toBe('');
 });
 
 test('an assertion started before reconfiguration is not reused for new timings', function () {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-test('one table per request reuses the same measurement', function () {
+test('each console request writes one table to stdout and reuses the same measurement', function () {
     [$out, $err] = benchmarkOutput(<<<'PHP'
         $count = 0;
         $b = TimedBenchmark::withTimes(require 'tests/Fixtures/CollectorFixture.php')
@@ -13,7 +13,7 @@ test('one table per request reuses the same measurement', function () {
         echo $count;
         PHP);
 
-    expect($out)->toBe('20')->and($err)->toBe(str_repeat(expectedTable('collector'), 2));
+    expect($out)->toBe(str_repeat(expectedTable('collector'), 2) . '20')->and($err)->toBe('');
 });
 
 test('rank uses raw medians, breaks ties by registration, and preserves column names', function () {
@@ -24,7 +24,7 @@ test('rank uses raw medians, breaks ties by registration, and preserves column n
             'Быстро' => [2, 2, 10],
             'длинное название' => [2, 2, 2],
         ])->toConsole();
-        PHP))->toBe(['', expectedTable('names')]);
+        PHP))->toBe([expectedTable('names'), '']);
 });
 
 test('each terminal method can start a single shared run', function (string $first) {
@@ -39,6 +39,6 @@ test('each terminal method can start a single shared run', function (string $fir
         echo $calls;
         PHP);
 
-    expect($out)->toBe('20')
-        ->and($err)->toBe(str_repeat(expectedTable('collector'), $first === 'toConsole' ? 2 : 1));
+    expect($out)->toBe(str_repeat(expectedTable('collector'), $first === 'toConsole' ? 2 : 1) . '20')
+        ->and($err)->toBe('');
 })->with(['toData', 'toConsole', 'toAssert']);

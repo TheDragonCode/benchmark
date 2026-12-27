@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace DragonCode\Benchmark;
 
 use const PHP_EOL;
-use const STDERR;
+use const STDOUT;
 
 use Closure;
 use DragonCode\Benchmark\Data\ResultData;
@@ -162,7 +162,7 @@ class Benchmark
             }
         }
 
-        fwrite(STDERR, $table);
+        fwrite(STDOUT, $table);
     }
 
     private function invalidate(): static

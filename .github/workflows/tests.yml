@@ -55,8 +55,8 @@ jobs:
                     JSON
                     composer update --no-dev --no-interaction
                     composer check-platform-reqs --no-dev
-                    php "$GITHUB_WORKSPACE/tests/Integration/consumer.php" >output.txt 2>table.txt
-                    test ! -s output.txt
+                    php "$GITHUB_WORKSPACE/tests/Integration/consumer.php" >table.txt 2>stderr.txt
+                    test ! -s stderr.txt
                     grep -Fx '[INFO] No comparisons were made.' table.txt
                     grep -F 'Пример' table.txt
                     grep -F '| p95' table.txt

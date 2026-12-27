@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 test('each time cell chooses a unit and rounds half up', function (float $ms, string $display) {
-    [$out, $err] = benchmarkOutput('TimedBenchmark::withTimes([[' . json_encode($ms) . ']])->toConsole();');
+    [$table, $err] = benchmarkOutput('TimedBenchmark::withTimes([[' . json_encode($ms) . ']])->toConsole();');
 
-    expect($out)->toBe('')->and(substr_count($err, $display . ' |'))->toBe(3)
-        ->and(substr_count($err, PHP_EOL))->toBe(10);
+    expect($err)->toBe('')->and(substr_count($table, $display . ' |'))->toBe(3)
+        ->and(substr_count($table, PHP_EOL))->toBe(10);
 })->with([
     [0, '0.000 ns'],
     [0.000042, '42.000 ns'],
@@ -22,9 +22,9 @@ test('each time cell chooses a unit and rounds half up', function (float $ms, st
 ]);
 
 test('a single column can use three different units', function () {
-    [$out, $table] = benchmarkOutput(<<<'PHP'
+    [$table, $err] = benchmarkOutput(<<<'PHP'
         TimedBenchmark::withTimes([[...array_fill(0, 94, 0.000042), ...array_fill(0, 5, 0.012345), 1200]])->toConsole();
         PHP);
 
-    expect($out)->toBe('')->and($table)->toContain('| p50   | 42.000 ns', '| p95   | 12.345 µs', '| max   | 1.200 s');
+    expect($err)->toBe('')->and($table)->toContain('| p50   | 42.000 ns', '| p95   | 12.345 µs', '| max   | 1.200 s');
 });

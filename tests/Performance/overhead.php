@@ -405,25 +405,34 @@ function runScenarios(array $groups, bool $legacy): array
 
 function runIsolated(string $root, string $groups): void
 {
+    $stdout  = tmpfile();
     $stderr  = tmpfile();
     $command = [PHP_BINARY, '-d', 'xdebug.mode=off', '-d', 'xdebug.start_with_request=no', __FILE__, $root, $groups, 'worker'];
-    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => $stderr], $pipes);
-    $json    = stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    $exit = proc_close($process);
+    $process = proc_open($command, [1 => $stdout, 2 => $stderr], $pipes);
+    $exit    = proc_close($process);
+    rewind($stdout);
     rewind($stderr);
     if ($exit !== 0) {
         fseek($stderr, max(0, fstat($stderr)['size'] - 1200));
         throw new RuntimeException(stream_get_contents($stderr));
     }
 
-    $run = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    // The worker writes its JSON report on the last line after any tables.
+    $json = '';
+    while (($line = fgets($stdout)) !== false) {
+        $json = $line;
+    }
+    rewind($stdout);
+
+    $run     = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    $console = $run['legacy'] ? $stderr : $stdout;
     foreach ($run['tables'] as $table) {
         $expected = str_repeat($table, 30 * (SERIES + WARMUPS));
-        check(stream_get_contents($stderr, strlen($expected)) === $expected, 'Console bytes differ');
+        check(stream_get_contents($console, strlen($expected)) === $expected, 'Console bytes differ');
     }
+    check(stream_get_contents($stdout) === $json, 'Unexpected stdout');
     if (! $run['legacy'] || ! str_contains($groups, 'P5')) {
-        check(stream_get_contents($stderr) === '', 'Unexpected output');
+        check(stream_get_contents($stderr) === '', 'Unexpected stderr');
     }
 
     $run['tables'] = array_map(static fn ($table) => hash('sha256', $table), $run['tables']);

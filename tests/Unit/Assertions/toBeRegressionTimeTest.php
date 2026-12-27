@@ -15,6 +15,21 @@ afterEach(function () {
     $this->snapshots->clean();
 });
 
+test('a regression throws without writing to either stream', function () {
+    $directory = var_export($this->snapshots->path, true);
+
+    expect(benchmarkOutput('$directory = ' . $directory . ';' . <<<'PHP'
+        $check = fn ($ms) => TimedBenchmark::withTimes([[$ms]])->snapshots($directory)
+            ->toAssert()->toBeRegressionTime(0);
+        $check(1);
+        try {
+            $check(2);
+            exit(1);
+        } catch (AssertionError) {
+        }
+        PHP))->toBe(['', '']);
+});
+
 test('one baseline per key, unchanged after success or failure', function () {
     $check = $this->check;
     $check(['foo' => [100]]);

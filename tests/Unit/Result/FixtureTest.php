@@ -46,5 +46,5 @@ test('data, assertions, baselines and console share the fixture run', function (
         }
         PHP);
 
-    expect($out)->toBe('')->and($err)->toBe(expectedTable(strtolower($fixture)));
+    expect($out)->toBe(expectedTable(strtolower($fixture)))->and($err)->toBe('');
 })->with(['Collector', 'DeviationCollector']);

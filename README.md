@@ -50,7 +50,7 @@ This example compares `array_sum()` and `array_reduce()` on the same range of in
 | `beforeEach(Closure $callback)` | Prepares input for each call with `$callback($name, $iteration)`. |
 | `afterEach(Closure $callback)` | Reports each call's duration in milliseconds to `$callback($name, $iteration, $time)`. |
 | `after(Closure $callback)` | Runs `$callback($name)` once per case after the benchmark finishes. |
-| `toConsole()` | Prints the [results table](#reading-the-table) to stderr. |
+| `toConsole()` | Prints the [results table](#reading-the-table) to `stdout`. |
 | `toData()` | Returns an array of immutable `ResultData` objects keyed by case. |
 | `toAssert()` | Returns an `AssertService` for [chained assertions](#checking-results). |
 | `snapshots(string $directory)` | Sets the directory for regression baselines. Defaults to `./.benchmarks`. |
@@ -88,7 +88,7 @@ $benchmark->snapshots(__DIR__ . '/.benchmarks')->toAssert()
     ->toBeRegressionTime(max: 15);   // Median up to 15% above the saved baseline
 ```
 
-Each check applies to every case and throws `AssertionError` on failure.
+Each check applies to every case and throws `AssertionError` on failure. Checks write nothing to `stdout` or `stderr`.
 Time limits are inclusive. `from` defaults to 0 ms and `till` defaults to no upper limit.
 
 Regression checks create missing `.snap` files per case and never overwrite them.
