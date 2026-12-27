@@ -21,13 +21,13 @@ one. Both `warmup()` and `warmup(0)` set the warmup count to one. Omit the call 
 
 Pass a closure to each hook method. Registering another closure for the same hook replaces the first.
 
-| Method | Arguments received by the closure | When it runs |
-| --- | --- | --- |
-| `before()` | `$key` | Once per case before any rounds start. |
-| `beforeEach()` | `$key, $iteration` | Before each call. Return the input for that call. |
-| `compare()` | `$iteration, $prepared` | Once per case per round. Only this call is timed. |
-| `afterEach()` | `$key, $iteration, $ms` | After each successful call, including warmups. |
-| `after()` | `$key` | Once per case after all rounds finish. |
+| Method         | Arguments received by the closure | When it runs                                      |
+| -------------- | --------------------------------- | ------------------------------------------------- |
+| `before()`     | `$key`                            | Once per case before any rounds start.            |
+| `beforeEach()` | `$key, $iteration`                | Before each call. Return the input for that call. |
+| `compare()`    | `$iteration, $prepared`           | Once per case per round. Only this call is timed. |
+| `afterEach()`  | `$key, $iteration, $ms`           | After each successful call, including warmups.    |
+| `after()`      | `$key`                            | Once per case after all rounds finish.            |
 
 `$prepared` receives the return value of `beforeEach()` or `null` if no setup hook is set.
 Every round visits each case once. The starting case rotates each round and resets at the measured phase.
@@ -40,11 +40,11 @@ The first output call measures the cases. Later calls reuse the results until a 
 hooks or counts. Changes during a run apply to the next run. Changing `snapshots(directory: ...)` only resets
 the assertion service.
 
-| Method | With cases | Without cases |
-| --- | --- | --- |
-| `toData()` | Keyed array of read-only `ResultData` objects in registration order | `[]` |
-| `toConsole()` | Writes a table to standard output on every call and returns `void` | Prints an informational line |
-| `toAssert()` | Returns chainable assertions over all cases | Throws `NoComparisonsException` |
+| Method        | With cases                                                          | Without cases                   |
+| ------------- | ------------------------------------------------------------------- | ------------------------------- |
+| `toData()`    | Keyed array of read-only `ResultData` objects in registration order | `[]`                            |
+| `toConsole()` | Writes a table to standard output on every call and returns `void`  | Prints an informational line    |
+| `toAssert()`  | Returns chainable assertions over all cases                         | Throws `NoComparisonsException` |
 
 Each row contains `sampleCount`, `p50->time`, `p95->time` and `max->time`. All times are in milliseconds.
 The percentiles use linear interpolation at zero-based position `(n - 1) × p` in the sorted samples (type 7),
