@@ -17,7 +17,7 @@ final class TimedBenchmark extends Benchmark
             $callbacks[$key] = static fn (int $i) => $times[$i - 1];
         }
 
-        return self::make()->iterations(count(reset($samples)))->compare($callbacks);
+        return (new self)->iterations(count(reset($samples)))->compare($callbacks);
     }
 
     protected function measure(Closure $callback, int $iteration, mixed $prepared): float

@@ -2,7 +2,7 @@
 
 ## From 4 to 5
 
-The [quick start](README.md) shows the current API. Keep using `bench()`, `Benchmark::make()` or `new Benchmark()`.
+The [quick start](README.md) shows the current API. Replace `Benchmark::make()` with `bench()` or `new Benchmark()`.
 Back up your existing `.snap` files before running regression checks with this release.
 
 ### Requirements and integration

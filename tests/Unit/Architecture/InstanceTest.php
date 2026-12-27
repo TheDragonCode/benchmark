@@ -12,8 +12,7 @@ test('Composer loads the benchmark entry points', function () {
 });
 
 test('each entry point creates an independent benchmark', function () {
-    $instances = [bench(), new Benchmark, Benchmark::make()];
-    foreach ($instances as $instance) {
+    foreach ([bench(), new Benchmark] as $instance) {
         expect($instance)->toBeInstanceOf(Benchmark::class)->and($instance->toData())->toBe([]);
         $instance->compare(fn () => null);
     }

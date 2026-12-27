@@ -21,7 +21,7 @@ if (class_exists(Pest\TestSuite::class) || class_exists(Tests\Fixtures\TimedBenc
     throw new RuntimeException('Development dependencies leaked into the consumer.');
 }
 
-$empty = Benchmark::make();
+$empty = new Benchmark;
 if ($empty->toData() !== []) {
     throw new RuntimeException('Expected an empty result.');
 }

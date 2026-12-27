@@ -42,7 +42,7 @@ This example compares `array_sum()` and `array_reduce()` on the same range of in
 
 | Method | What it does |
 | --- | --- |
-| `bench()` or `Benchmark::make()` | Creates a new benchmark. |
+| `bench()` or `new Benchmark()` | Creates a new benchmark. |
 | `warmup(int $count = 1)` | Runs each case before measurement. Omit this call to skip warm-up. |
 | `iterations(int $count)` | Sets the number of measured calls per case. Defaults to 100. |
 | `compare(...$callbacks)` | Registers the closures to compare, individually or as an array. Case names become column headers. |

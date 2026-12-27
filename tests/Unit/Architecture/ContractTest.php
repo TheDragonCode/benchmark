@@ -29,7 +29,6 @@ test('public methods preserve named arguments, types and chain returns', functio
 
     expect((string) (new ReflectionFunction(bench(...)))->getReturnType())->toBe(Benchmark::class)
         ->and($signatures(Benchmark::class))->toEqual([
-            'make'       => ['', 'static'],
             'iterations' => ['int count', 'static'],
             'warmup'     => ['int count', 'static'],
             'snapshots'  => ['string directory', 'static'],

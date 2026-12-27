@@ -53,11 +53,6 @@ class Benchmark
 
     private bool $changed = true;
 
-    public static function make(): static
-    {
-        return new static;
-    }
-
     public function iterations(int $count): static
     {
         $this->iterations = max(1, abs($count));

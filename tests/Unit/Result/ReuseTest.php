@@ -102,7 +102,7 @@ test('an in-flight change also invalidates derived output', function () {
 });
 
 test('an assertion started before reconfiguration is not reused for new timings', function () {
-    $b = Tests\Fixtures\TimedBenchmark::make()->iterations(1);
+    $b = (new Tests\Fixtures\TimedBenchmark)->iterations(1);
     $b->compare(function ($i) use ($b) {
         $b->iterations(2);
 

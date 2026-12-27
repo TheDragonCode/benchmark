@@ -17,7 +17,7 @@ test('all outer hooks surround both phases, rotation restarts and iteration numb
         };
     }
 
-    $rows = TimedBenchmark::make()->iterations(3)->warmup(2)
+    $rows = (new TimedBenchmark)->iterations(3)->warmup(2)
         ->before(function ($name) use (&$events) {
             $events[] = "open $name";
         })->beforeEach(function ($name, $i) use (&$events) {

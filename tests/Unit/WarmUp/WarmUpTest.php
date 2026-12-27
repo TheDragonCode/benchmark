@@ -31,7 +31,7 @@ test('normalizes explicit counts only', function (?int $iterations, ?int $warmup
 ]);
 
 test('warmup durations reach hooks but never reach the sample', function () {
-    $b      = TimedBenchmark::make();
+    $b      = new TimedBenchmark;
     $times  = [];
     $result = $b->iterations(3)->warmup(2)
         ->afterEach(function ($key, $i, $time) use (&$times) {
