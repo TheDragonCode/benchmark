@@ -22,21 +22,17 @@ composer require dragon-code/benchmark --dev
 
 use function DragonCode\Benchmark\bench;
 
-$add = static fn (int $sum, int $value): int => $sum + $value;
-
 $benchmark = bench()
     ->warmup(2)
     ->iterations(100)
-    ->beforeEach(static fn () => range(1, 1000))
+    ->beforeEach(static fn () => /* ... */)
     ->compare(
-        sum: static fn ($iteration, $values) => array_sum($values),
-        reduce: static fn ($iteration, $values) => array_reduce($values, $add, 0),
+        foo: static fn ($iteration, $values) => /* ... */,
+        bar: static fn ($iteration, $values) =>  /* ... */,
     );
 
 $benchmark->toConsole();
 ```
-
-This example compares `array_sum()` and `array_reduce()` on the same range of integers.
 
 ## API
 
@@ -63,7 +59,7 @@ Hook time is excluded from the results. `beforeEach()` and `afterEach()` also ru
 The first call to `toConsole()`, `toData()` or `toAssert()` runs the benchmark.
 All three reuse the results until you change cases, counts or hooks.
 
-| Row | sum | reduce | Meaning |
+| Row | foo | bar | Meaning |
 | --- | ---: | ---: | --- |
 | `n` | 100 | 100 | Measured calls per case, excluding warm-up (`sampleCount`) |
 | `p50` | 3.700 µs | 28.400 µs | Median time |
@@ -72,7 +68,8 @@ All three reuse the results until you change cases, counts or hooks.
 | `order` | 1 | 2 | Rank by median time, fastest first |
 
 ```php
-$row = $benchmark->toData()['sum'];
+$row = $benchmark->toData()['foo'];
+
 $medianMs = $row->p50->time;
 ```
 
@@ -91,8 +88,6 @@ $benchmark->snapshots(__DIR__ . '/.benchmarks')->toAssert()
 Each check applies to every case and throws `AssertionError` on failure. Checks write nothing to `stdout` or `stderr`.
 Time limits are inclusive. `from` defaults to 0 ms and `till` defaults to no upper limit.
 
-Regression checks create missing `.snap` files per case and never overwrite them.
-[Review new baselines before using them in CI](UPGRADING.md#rebuild-regression-baselines).
 
 ## License
 
