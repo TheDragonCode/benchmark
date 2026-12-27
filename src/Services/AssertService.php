@@ -46,7 +46,7 @@ final readonly class AssertService
         $caller    = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
         $snapshots = new Snapshots($this->directory, $caller['file'], $caller['line']);
         foreach ($this->results as $name => $result) {
-            $time = $result->p50->time;
+            $time = $result->p50;
             $base = $snapshots->baseline($name, $time);
             if ($base === null) {
                 continue;
@@ -68,7 +68,7 @@ final readonly class AssertService
     {
         $from ??= 0.0;
         foreach ($this->results as $name => $result) {
-            $time = $result->$metric->time;
+            $time = $result->$metric;
             if ($time < $from && self::exceedsTolerance($time, $from)) {
                 throw new AssertionError("$name $metric was $time ms, below the minimum of $from ms.");
             }

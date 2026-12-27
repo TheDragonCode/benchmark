@@ -30,8 +30,8 @@ $rows = $benchmark->toData();
 $benchmark->toConsole();
 ```
 
-Expect 200 samples per case. Printing the table reuses them. Read `$rows['column']->p50->time` for the
-unrounded median in milliseconds. Compare the two `p95->time` values separately. The case with the
+Expect 200 samples per case. Printing the table reuses them. Read `$rows['column']->p50` for the
+unrounded median in milliseconds. Compare the two `p95` values separately. The case with the
 lowest median can still have the higher p95.
 
 ## Apply a budget to both cases

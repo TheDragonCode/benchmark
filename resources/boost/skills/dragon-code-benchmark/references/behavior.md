@@ -46,7 +46,7 @@ the assertion service.
 | `toConsole()` | Writes a table to standard output on every call and returns `void`  | Prints an informational line    |
 | `toAssert()`  | Returns chainable assertions over all cases                         | Throws `NoComparisonsException` |
 
-Each row contains `sampleCount`, `p50->time`, `p95->time` and `max->time`. All times are in milliseconds.
+Each row contains an integer `sampleCount` and three floats in milliseconds (`p50`, `p95` and `max`).
 The percentiles use linear interpolation at zero-based position `(n - 1) × p` in the sorted samples (type 7),
 where `n` is the sample count and `p` is 0.50 or 0.95.
 For 2 and 8 ms, p50 is 5 ms, p95 is 7.7 ms and max is 8 ms.

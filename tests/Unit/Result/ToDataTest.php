@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use DragonCode\Benchmark\Data\MetricData;
 use DragonCode\Benchmark\Data\ResultData;
 
 use function DragonCode\Benchmark\bench;
@@ -17,11 +16,10 @@ test('one measurement produces identical times in milliseconds', function () {
 
     expect($result)->toBeInstanceOf(ResultData::class)
         ->and($result->sampleCount)->toBe(1)
-        ->and($time)->toBeFloat()->toBeGreaterThanOrEqual(0.0);
-
-    foreach ([$result->p50, $result->p95, $result->max] as $metric) {
-        expect($metric)->toBeInstanceOf(MetricData::class)->and($metric->time)->toBe($time);
-    }
+        ->and($time)->toBeFloat()->toBeGreaterThanOrEqual(0.0)
+        ->and($result->p50)->toBe($time)
+        ->and($result->p95)->toBe($time)
+        ->and($result->max)->toBe($time);
 });
 
 test('each real comparison returns its own result', function () {
@@ -30,8 +28,8 @@ test('each real comparison returns its own result', function () {
 
     foreach ($data as $row) {
         expect($row->sampleCount)->toBe(100)
-            ->and($row->p50->time)->toBeFloat()
-            ->and($row->p95->time)->toBeFloat()
-            ->and($row->max->time)->toBeFloat();
+            ->and($row->p50)->toBeFloat()
+            ->and($row->p95)->toBeFloat()
+            ->and($row->max)->toBeFloat();
     }
 });

@@ -44,7 +44,7 @@ test('all outer hooks surround both phases, rotation restarts and iteration numb
         ->and(array_keys($rows))->toBe(['A', 'B', 'C']);
 
     foreach (['A' => 14.0, 'B' => 24.0, 'C' => 34.0] as $name => $median) {
-        expect($rows[$name]->sampleCount)->toBe(3)->and($rows[$name]->p50->time)->toBe($median);
+        expect($rows[$name]->sampleCount)->toBe(3)->and($rows[$name]->p50)->toBe($median);
     }
 });
 

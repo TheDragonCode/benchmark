@@ -1,6 +1,5 @@
 ## Important
 
-- Готовится мажорное обновление. Обратная совместимость не нужна.
 - Do not praise the user.
 - Be meticulous in your work.
 

@@ -14,9 +14,9 @@ test('type 7 uses the complete sample, independent of order', function (array $v
 
         expect($seen)->toEqual($times)
             ->and($row->sampleCount)->toBe(count($times))
-            ->and($row->p50->time)->toEqualWithDelta($p50, 1e-9)
-            ->and($row->p95->time)->toEqualWithDelta($p95, 1e-9)
-            ->and($row->max->time)->toBe($max);
+            ->and($row->p50)->toEqualWithDelta($p50, 1e-9)
+            ->and($row->p95)->toEqualWithDelta($p95, 1e-9)
+            ->and($row->max)->toBe($max);
     }
 })->with([
     [[0], 0, 0, 0],

@@ -48,8 +48,8 @@ $benchmark = bench()->iterations(400)
     ->compare(sum: static fn (int $iteration, array $values) => array_sum($values));
 
 $row = $benchmark->toData()['sum'];
-$medianMs = $row->p50->time;
-$tailMs = $row->p95->time;
+$medianMs = $row->p50;
+$tailMs = $row->p95;
 
 $benchmark->snapshots(directory: __DIR__ . '/.benchmarks-p50')->toAssert()
     ->toBeP95Time(till: 50)
@@ -65,7 +65,7 @@ It cannot tell you how much separate runs differ. To study that variation, run i
 | `max` and `toBeMaxTime()`                                                               | Recheck limits. The maximum now includes every measured pause.                                         |
 | `min`, `total`, `toBeMinTime()`, `toBeTotalTime()`                                      | Removed. Use `afterEach` to collect individual times if needed, excluding the warm-up rounds yourself. |
 | `deviation`, `DeviationData`, `DeviationsNotCalculatedException`, `toBeDeviationTime()` | Removed. Use `p95` and `toBeP95Time()` for slow calls within a run.                                    |
-| `MetricData::$memory`                                                                   | Removed. `MetricData` now exposes only `time` in milliseconds.                                         |
+| `MetricData`                                                                            | Removed. Read `p50`, `p95` and `max` directly as floats in milliseconds. Drop the `->time` suffix.     |
 
 Remove all six memory checks — `toBeMinMemory()`, `toBeMaxMemory()`, `toBeAvgMemory()`, `toBeTotalMemory()`,
 `toBeDeviationMemory()` and `toBeRegressionMemory()`.

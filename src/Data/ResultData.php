@@ -16,11 +16,11 @@ final readonly class ResultData
 {
     public int $sampleCount;
 
-    public MetricData $p50;
+    public float $p50;
 
-    public MetricData $p95;
+    public float $p95;
 
-    public MetricData $max;
+    public float $max;
 
     /** @param non-empty-list<float> $samples */
     public function __construct(array $samples)
@@ -36,10 +36,10 @@ final readonly class ResultData
         // Type 7 positions in hundredths keep exact sample boundaries integral.
         $this->p50 = self::percentile($samples, $last * 50);
         $this->p95 = self::percentile($samples, $last * 95);
-        $this->max = new MetricData($samples[$last]);
+        $this->max = $samples[$last];
     }
 
-    private static function percentile(array $samples, int $position): MetricData
+    private static function percentile(array $samples, int $position): float
     {
         $index    = intdiv($position, 100);
         $fraction = ($position % 100) / 100;
@@ -49,6 +49,6 @@ final readonly class ResultData
             $value += $fraction * ($samples[$index + 1] - $value);
         }
 
-        return new MetricData($value);
+        return $value;
     }
 }

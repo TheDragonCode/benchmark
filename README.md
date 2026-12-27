@@ -70,10 +70,10 @@ All three reuse the results until you change cases, counts or hooks.
 ```php
 $row = $benchmark->toData()['foo'];
 
-$medianMs = $row->p50->time;
+$medianMs = $row->p50;
 ```
 
-`toData()` returns all times in milliseconds. The console displays times in `ns`, `µs`, `ms` or `s`.
+`p50`, `p95` and `max` are floats in milliseconds. The console displays times in `ns`, `µs`, `ms` or `s`.
 
 ## Checking results
 

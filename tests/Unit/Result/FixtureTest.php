@@ -12,9 +12,9 @@ test('fixture timings stay with their registered keys', function (string $fixtur
     expect(array_keys($rows))->toBe([0, 1]);
     foreach ($expected as $key => [$p50, $p95, $max]) {
         expect($rows[$key]->sampleCount)->toBe(count($samples[$key]))
-            ->and($rows[$key]->p50->time)->toEqualWithDelta($p50, 1e-9)
-            ->and($rows[$key]->p95->time)->toEqualWithDelta($p95, 1e-9)
-            ->and($rows[$key]->max->time)->toBe($max);
+            ->and($rows[$key]->p50)->toEqualWithDelta($p50, 1e-9)
+            ->and($rows[$key]->p95)->toEqualWithDelta($p95, 1e-9)
+            ->and($rows[$key]->max)->toBe($max);
     }
 })->with([
     ['Collector', [[19.28901234, 113.33901234, 113.78901234], [5.90678901, 10.36178901, 10.85678901]]],
@@ -39,7 +39,7 @@ test('data, assertions, baselines and console share the fixture run', function (
             if (count($files) !== 2 || $calls !== 2 * count($samples[0])) exit(2);
             foreach ($files as $key => $file) {
                 $expected = json_decode(file_get_contents("tests/Fixtures/snapshots/$fixture-$key.snap"), true);
-                if (json_decode(file_get_contents($file), true) !== $expected || $rows[$key]->p50->time !== $expected['time']) exit(3);
+                if (json_decode(file_get_contents($file), true) !== $expected || $rows[$key]->p50 !== $expected['time']) exit(3);
             }
         } finally {
             $directory->clean();

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use DragonCode\Benchmark\Benchmark;
-use DragonCode\Benchmark\Data\MetricData;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Services\AssertService;
 
@@ -53,8 +52,9 @@ test('results expose only the immutable full sample statistics', function () {
 
     expect($row)->toBeInstanceOf(ResultData::class)
         ->and(array_keys(get_object_vars($row)))->toBe(['sampleCount', 'p50', 'p95', 'max'])
-        ->and($row->p50)->toBeInstanceOf(MetricData::class)
-        ->and(array_keys(get_object_vars($row->p50)))->toBe(['time'])
+        ->and($row->p50)->toBeFloat()
+        ->and($row->p95)->toBeFloat()
+        ->and($row->max)->toBeFloat()
         ->and(fn () => $row->sampleCount = 0)->toThrow(Error::class)
-        ->and(fn () => $row->max->time = 0.0)->toThrow(Error::class);
+        ->and(fn () => $row->max = 0.0)->toThrow(Error::class);
 });

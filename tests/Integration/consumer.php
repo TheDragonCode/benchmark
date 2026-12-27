@@ -48,7 +48,7 @@ if ($calls !== 6 || array_keys($data) !== [9, 'Пример'] || $benchmark->toD
 }
 
 foreach ($data as $row) {
-    if (! $row instanceof ResultData || $row->sampleCount !== 2 || $row->p50->time > $row->p95->time || $row->p95->time > $row->max->time) {
+    if (! $row instanceof ResultData || $row->sampleCount !== 2 || $row->p50 > $row->p95 || $row->p95 > $row->max) {
         throw new RuntimeException('Invalid timing result.');
     }
 }

@@ -41,7 +41,7 @@ test('warmup durations reach hooks but never reach the sample', function () {
 
     expect($times)->toBe([999.0, 999.0, 1.25, 1.25, 1.25])
         ->and($result->sampleCount)->toBe(3)
-        ->and($result->p50->time)->toBe(1.25)
-        ->and($result->p95->time)->toBe(1.25)
-        ->and($result->max->time)->toBe(1.25);
+        ->and($result->p50)->toBe(1.25)
+        ->and($result->p95)->toBe(1.25)
+        ->and($result->max)->toBe(1.25);
 });

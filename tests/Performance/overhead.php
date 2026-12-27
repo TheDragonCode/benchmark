@@ -35,8 +35,8 @@ function verifyResults(array $results, array $expected): void
 
     foreach ($expected as $key => $values) {
         foreach ($values as $field => $value) {
-            $result = $results[$key];
-            $actual = $field === 'sampleCount' ? $result->sampleCount : $result->$field->time;
+            $metric = $results[$key]->$field;
+            $actual = is_object($metric) ? $metric->time : $metric;
             check(abs($actual - $value) <= 1e-9, 'Incorrect timing statistic');
         }
     }

@@ -26,7 +26,7 @@ final class Table
     /** @param array<int|string, ResultData> $results */
     public static function render(array $results): string
     {
-        $medians = array_map(static fn (ResultData $result) => $result->p50->time, $results);
+        $medians = array_map(static fn (ResultData $result) => $result->p50, $results);
         asort($medians, SORT_NUMERIC);
         $ranks = array_flip(array_keys($medians));
 
@@ -36,9 +36,9 @@ final class Table
             $cells = [
                 (string) $name,
                 (string) $result->sampleCount,
-                self::duration($result->p50->time),
-                self::duration($result->p95->time),
-                self::duration($result->max->time),
+                self::duration($result->p50),
+                self::duration($result->p95),
+                self::duration($result->max),
                 (string) ($ranks[$name] + 1),
             ];
             $width = max(array_map(mb_strlen(...), $cells));
