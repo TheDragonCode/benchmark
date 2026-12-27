@@ -18,7 +18,6 @@ use function abs;
 use function array_fill_keys;
 use function array_keys;
 use function array_map;
-use function array_slice;
 use function count;
 use function current;
 use function fwrite;
@@ -230,13 +229,20 @@ class Benchmark
     {
         // Only internal functions reject extra positional arguments.
         $function = new ReflectionFunction($callback);
-        if (! $function->isInternal() || $function->isVariadic() || $function->getNumberOfParameters() >= $arguments) {
+        if (! $function->isInternal() || $function->isVariadic()) {
             return $callback;
         }
 
         $count = $function->getNumberOfParameters();
+        if ($count >= $arguments) {
+            return $callback;
+        }
 
-        return static fn (...$args) => $callback(...array_slice($args, 0, $count));
+        return match ($count) {
+            0 => static fn () => $callback(),
+            1 => static fn ($first) => $callback($first),
+            2 => static fn ($first, $second) => $callback($first, $second),
+        };
     }
 
     protected function measure(Closure $callback, int $iteration, mixed $prepared): float
