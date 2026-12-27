@@ -10,21 +10,20 @@
 > Compare PHP functions by median time, 95th percentile and longest call.
 
 Run `composer require dragon-code/benchmark --dev` with PHP 8.3 or later in the 8.x series and `ext-mbstring`.
-Save this example as `compare.php` next to `vendor/` and run `php compare.php`.
+
+Choose any names for your cases. Here, `foo` and `bar` become the column headers in the results table.
 
 ```php
 <?php
 
 use function DragonCode\Benchmark\bench;
 
-require __DIR__ . '/vendor/autoload.php';
-
 $add = static fn (int $sum, int $value): int => $sum + $value;
 $benchmark = bench()->warmup(count: 2)->iterations(count: 100)
     ->beforeEach(static fn (int|string $name, int $iteration) => range(1, 1000 + $iteration))
     ->compare(
-        sum: static fn (int $iteration, array $values) => array_sum($values),
-        reduce: static fn (int $iteration, array $values) => array_reduce($values, $add, 0),
+        foo: static fn (int $iteration, array $values) => array_sum($values),
+        bar: static fn (int $iteration, array $values) => array_reduce($values, $add, 0),
     );
 
 $benchmark->toConsole();
@@ -34,7 +33,7 @@ One run produced this table on standard error (stderr). Your timings will vary.
 
 ```text
 +-------+-----------+-----------+
-| #     | sum       | reduce    |
+| #     | foo       | bar       |
 +-------+-----------+-----------+
 | n     | 100       | 100       |
 | p50   | 3.100 µs  | 28.900 µs |
@@ -108,11 +107,11 @@ Rotation restarts after warm-up. The iteration number continues, and each case c
 
 ## Checking results
 
-Append this to `compare.php`. The first call to `toData()`, `toConsole()` or `toAssert()` runs the benchmark.
+Append this to the example above. The first call to `toData()`, `toConsole()` or `toAssert()` runs the benchmark.
 All three reuse the completed run. Each `toConsole()` prints the table once.
 
 ```php
-$row = $benchmark->toData()['sum'];
+$row = $benchmark->toData()['foo'];
 $typicalMs = $row->p50->time;
 
 $benchmark->snapshots(directory: __DIR__ . '/.benchmarks')->toAssert()
