@@ -59,13 +59,13 @@ $benchmark->snapshots(directory: __DIR__ . '/.benchmarks-p50')->toAssert()
 `deviations()` used to repeat whole runs. A single set of 400 calls measures the distribution of individual durations.
 It cannot tell you how much separate runs differ. To study that variation, run independent benchmarks and compare their results.
 
-| In 4.x | How to migrate to 5.x |
-| --- | --- |
-| `avg` and `toBeAvgTime()` | Use `p50` and `toBeP50Time()` for typical latency. Recalibrate thresholds against the median. |
-| `max` and `toBeMaxTime()` | Recheck limits. The maximum now includes every measured pause. |
-| `min`, `total`, `toBeMinTime()`, `toBeTotalTime()` | Removed. Use `afterEach` to collect individual times if needed, excluding the warm-up rounds yourself. |
-| `deviation`, `DeviationData`, `DeviationsNotCalculatedException`, `toBeDeviationTime()` | Removed. Use `p95` and `toBeP95Time()` for slow calls within a run. |
-| `MetricData::$memory` | Removed. `MetricData` now exposes only `time` in milliseconds. |
+| In 4.x                                                                                  | How to migrate to 5.x                                                                                  |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `avg` and `toBeAvgTime()`                                                               | Use `p50` and `toBeP50Time()` for typical latency. Recalibrate thresholds against the median.          |
+| `max` and `toBeMaxTime()`                                                               | Recheck limits. The maximum now includes every measured pause.                                         |
+| `min`, `total`, `toBeMinTime()`, `toBeTotalTime()`                                      | Removed. Use `afterEach` to collect individual times if needed, excluding the warm-up rounds yourself. |
+| `deviation`, `DeviationData`, `DeviationsNotCalculatedException`, `toBeDeviationTime()` | Removed. Use `p95` and `toBeP95Time()` for slow calls within a run.                                    |
+| `MetricData::$memory`                                                                   | Removed. `MetricData` now exposes only `time` in milliseconds.                                         |
 
 Remove all six memory checks — `toBeMinMemory()`, `toBeMaxMemory()`, `toBeAvgMemory()`, `toBeTotalMemory()`,
 `toBeDeviationMemory()` and `toBeRegressionMemory()`.
