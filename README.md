@@ -52,7 +52,7 @@ Both cases sum the same numbers per round. Array creation happens outside the ti
 | [Results](#reading-the-table) | Percentiles, pauses and units |
 | [Callbacks](#cases-and-hooks) | Inputs, warm-up and execution order |
 | [Checks](#checking-results) | Reusing results and setting limits |
-| [Upgrading from 5.x](UPGRADING.md#from-5x) | API changes and replacing old baselines |
+| [Upgrading from 4.x to 5.x](UPGRADING.md#from-4-to-5) | API changes and replacing old baselines |
 
 ## Reading the table
 

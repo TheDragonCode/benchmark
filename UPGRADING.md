@@ -1,6 +1,6 @@
 # Upgrading
 
-## From 5.x
+## From 4 to 5
 
 The [quick start](README.md) shows the current API. Keep using `bench()`, `Benchmark::make()` or `new Benchmark()`.
 Back up your existing `.snap` files before running regression checks with this release.
@@ -59,7 +59,7 @@ $benchmark->snapshots(directory: __DIR__ . '/.benchmarks-p50')->toAssert()
 `deviations()` used to repeat whole runs. A single set of 400 calls measures the distribution of individual durations.
 It cannot tell you how much separate runs differ. To study that variation, run independent benchmarks and compare their results.
 
-| In 5.x | How to migrate |
+| In 4.x | How to migrate to 5.x |
 | --- | --- |
 | `avg` and `toBeAvgTime()` | Use `p50` and `toBeP50Time()` for typical latency. Recalibrate thresholds against the median. |
 | `max` and `toBeMaxTime()` | Recheck limits. The maximum now includes every measured pause. |
@@ -70,16 +70,16 @@ It cannot tell you how much separate runs differ. To study that variation, run i
 Remove all six memory checks — `toBeMinMemory()`, `toBeMaxMemory()`, `toBeAvgMemory()`, `toBeTotalMemory()`,
 `toBeDeviationMemory()` and `toBeRegressionMemory()`.
 
-Version 5.x trimmed 10% at each end for samples of at least ten calls. The new calculation uses every call after warm-up.
+Version 4.x trimmed 10% at each end for samples of at least ten calls. Version 5.x uses every call after warm-up.
 `sampleCount` gives the number of such calls. Rankings use the unrounded median, with ties in registration order.
 For machine-readable results, use `toData()`. Console units now vary per cell and display three decimal places.
 
 ### Rebuild regression baselines
 
-`toBeRegressionTime(max: 15)` now allows a 15% increase over a saved **median**. A serialized 5.x average cannot supply that median.
+`toBeRegressionTime(max: 15)` now allows a 15% increase over a saved **median**. A serialized 4.x average cannot supply that median.
 The separate 50 ms limit above applies to `p95`. Choose both limits from representative runs on your target environment.
 
-1. Keep the 5.x backup. Select a fresh, writable directory such as `.benchmarks-p50` in the example.
+1. Keep the 4.x backup. Select a fresh, writable directory such as `.benchmarks-p50` in the example.
    Creating snapshots requires filesystem support for hard links. Existing files are never automatically rewritten or deleted.
 2. Run a known-good revision with the new benchmark code, representative inputs and the same working directory you will use in continuous integration (CI).
    The first regression check creates each missing baseline without comparing that case.
