@@ -1,10 +1,11 @@
 ---
+
 name: dragon-code-benchmark
 description: >-
-  Benchmark PHP closures with DragonCode\Benchmark\bench(). Use when comparing implementations,
-  interpreting p50, p95 and maximum times, or adding timing budgets and regression checks to tests.
+Benchmark PHP closures with DragonCode\Benchmark\bench(). Use when comparing implementations,
+interpreting p50, p95 and maximum times, or adding timing budgets and regression checks to tests.
 metadata:
-  argument-hint: "PHP operation or alternatives, representative input, optional time budget or regression limit"
+argument-hint: "PHP operation or alternatives, representative input, optional time budget or regression limit"
 ---
 
 # Compare PHP execution times
