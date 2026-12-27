@@ -61,6 +61,8 @@
     },
     "config": {
         "allow-plugins": {
+            "ergebnis/composer-normalize": true,
+            "laravel/pint": true,
             "llm/skills": true,
             "pestphp/pest-plugin": true
         },
