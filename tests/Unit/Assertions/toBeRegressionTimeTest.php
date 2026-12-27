@@ -30,6 +30,19 @@ test('one baseline per key, unchanged after success or failure', function () {
         ->and(file_get_contents($files[0]))->toBe($original);
 });
 
+test('zero allowed growth accepts the same median from different samples', function () {
+    $check = $this->check;
+    $check([[0.15, 0.15]], 0);
+    [$file]   = $this->snapshots->files();
+    $original = file_get_contents($file);
+
+    $check([[0.1, 0.2]], 0);
+
+    expect(fn () => $check([[0.15 + 1e-10]], 0))->toThrow(AssertionError::class)
+        ->and($this->snapshots->files())->toBe([$file])
+        ->and(file_get_contents($file))->toBe($original);
+});
+
 test('a zero baseline allows only zero for any finite tolerance', function () {
     $check = $this->check;
     $check([[0]]);

@@ -14,6 +14,23 @@ test('all metrics accept inclusive limits in milliseconds', function (string $me
     ['toBeP50Time', 2.0], ['toBeP95Time', 2.9], ['toBeMaxTime', 3.0],
 ]);
 
+test('interpolated times accept inclusive decimal limits', function (string $method, array $times, array $limits) {
+    $assert = TimedBenchmark::withTimes([$times])->toAssert();
+
+    expect($assert->$method(...$limits))->toBe($assert);
+})->with([
+    'p95 upper limit' => ['toBeP95Time', [...array_fill(0, 95, 1), ...array_fill(0, 5, 500)], ['till' => 25.95]],
+    'p50 upper limit' => ['toBeP50Time', [0.1, 0.2], ['till' => 0.15]],
+    'p50 lower limit' => ['toBeP50Time', [0.2, 0.7], ['from' => 0.45]],
+]);
+
+test('a small difference beyond either decimal limit still fails', function () {
+    $assert = TimedBenchmark::withTimes([[0.1, 0.2]])->toAssert();
+
+    expect(fn () => $assert->toBeP50Time(till: 0.15 - 1e-10))->toThrow(AssertionError::class)
+        ->and(fn () => $assert->toBeP50Time(from: 0.15 + 1e-10))->toThrow(AssertionError::class);
+});
+
 test('limits use raw times and identify the failing key', function (string $method, string $metric, bool $lower) {
     $bad    = $lower ? 1.0001 : 1.0004;
     $assert = TimedBenchmark::withTimes(['good' => [1.0002], 'second' => [$bad]])->toAssert();
