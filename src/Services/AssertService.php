@@ -12,8 +12,9 @@ use AssertionError;
 use DragonCode\Benchmark\Data\ResultData;
 use DragonCode\Benchmark\Exceptions\NoComparisonsException;
 
+use function abs;
 use function debug_backtrace;
-use function max;
+use function min;
 
 final readonly class AssertService
 {
@@ -54,8 +55,7 @@ final readonly class AssertService
             // Compare in milliseconds to keep exact decimal boundaries inclusive.
             $limit = $base + $base * ($max / 100);
 
-            $epsilon = $max > 0 && $base > 0 ? PHP_FLOAT_EPSILON * max($time, $limit) : 0;
-            if ($time - $limit > $epsilon) {
+            if ($time > $limit && self::exceedsTolerance($time, $limit)) {
                 $change = $base > 0 ? 100 * ($time - $base) / $base : INF;
                 throw new AssertionError("$name p50 was $time ms against $base ms, regression $change% exceeds $max%.");
             }
@@ -69,14 +69,20 @@ final readonly class AssertService
         $from ??= 0.0;
         foreach ($this->results as $name => $result) {
             $time = $result->$metric->time;
-            if ($time < $from) {
+            if ($time < $from && self::exceedsTolerance($time, $from)) {
                 throw new AssertionError("$name $metric was $time ms, below the minimum of $from ms.");
             }
-            if ($till !== null && $time > $till) {
+            if ($till !== null && $time > $till && self::exceedsTolerance($time, $till)) {
                 throw new AssertionError("$name $metric was $time ms, above the maximum of $till ms.");
             }
         }
 
         return $this;
+    }
+
+    private static function exceedsTolerance(float $time, float $limit): bool
+    {
+        // Interpolation and percentage calculations can accumulate several rounding errors.
+        return abs($time - $limit) > 3 * PHP_FLOAT_EPSILON * min($time, $limit);
     }
 }
