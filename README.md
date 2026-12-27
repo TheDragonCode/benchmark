@@ -9,131 +9,131 @@
 
 > Compare PHP functions by median time, 95th percentile and longest call.
 
-Run `composer require dragon-code/benchmark --dev` with PHP 8.3 or later in the 8.x series and `ext-mbstring`.
+[API](#api) · [Quick start](#quick-start) · [Results](#reading-the-table) · [Assertions](#checking-results) ·
+[Upgrading from 4.x to 5.x](UPGRADING.md#from-4-to-5)
 
-Choose any names for your cases. Here, `foo` and `bar` become the column headers in the results table.
+## API
+
+| Method | What it does |
+| --- | --- |
+| `bench()` or `Benchmark::make()` | Creates a new `DragonCode\Benchmark\Benchmark` instance. |
+| `warmup(int $count = 1)` | Adds rounds excluded from the results. **Off by default.** `warmup()` adds one round. |
+| `iterations(int $count)` | Sets the number of measured calls per case. **Defaults to 100.** |
+| `compare(...$callbacks)` | Registers closures by name, by position or as one array. Names become column headers. |
+| `before(Closure $callback)` | Calls `$callback($name)` once per case before all rounds. |
+| `beforeEach(Closure $callback)` | Passes the return value of `$callback($name, $iteration)` to the case as `$prepared`. |
+| `afterEach(Closure $callback)` | Calls `$callback($name, $iteration, $time)` after each call. `$time` is in ms. |
+| `after(Closure $callback)` | Calls `$callback($name)` once per case after all rounds. |
+| `toConsole()` | Prints the [results table](#reading-the-table) to stderr on each call. |
+| `toData()` | Returns an array of immutable `ResultData` objects keyed by case. |
+| `toAssert()` | Returns an `AssertService` for [chained assertions](#checking-results). |
+| `snapshots(string $directory)` | Sets the regression baseline directory. Defaults to `./.benchmarks`. |
+
+<details id="cases-and-hooks">
+<summary>Round counts, case keys and hook execution order</summary>
+
+- `warmup` and `iterations` use `max(1, abs($count))`. Omit `warmup()` to skip warm-up. `warmup(0)` runs one round.
+- Only the case closure `($iteration, $prepared)` is timed. Without `beforeEach`, `$prepared` is `null`.
+  Hooks are optional. Closures can omit trailing arguments.
+- `compare($a, bar: $b)` and `compare([0 => $a, 'bar' => $b])` register the same keys.
+  Numeric keys stay intact. Reusing a key replaces its closure in place.
+  An invalid entry rejects the entire array with `ValueIsNotCallableException` and leaves existing cases intact.
+- `before` and `after` follow registration order. `beforeEach` and `afterEach` also run during warm-up.
+- With `warmup(2)->iterations(3)`, cases A, B and C run as `ABC → BCA` in rounds 1–2 and `ABC → BCA → CAB` in rounds 3–5.
+  Rotation restarts after warm-up. The iteration number continues.
+- Exceptions stop the run and propagate to the caller. The next attempt starts from the first round.
+
+</details>
+
+## Quick start
+
+Requires PHP `^8.3` and `ext-mbstring`.
+
+```bash
+composer require dragon-code/benchmark --dev
+```
 
 ```php
 <?php
 
 use function DragonCode\Benchmark\bench;
 
+require __DIR__ . '/vendor/autoload.php';
+
 $add = static fn (int $sum, int $value): int => $sum + $value;
-$benchmark = bench()->warmup(count: 2)->iterations(count: 100)
-    ->beforeEach(static fn (int|string $name, int $iteration) => range(1, 1000 + $iteration))
+
+$benchmark = bench()
+    ->warmup(2)
+    ->iterations(100)
+    ->beforeEach(static fn () => range(1, 1000))
     ->compare(
-        foo: static fn (int $iteration, array $values) => array_sum($values),
-        bar: static fn (int $iteration, array $values) => array_reduce($values, $add, 0),
+        sum: static fn ($iteration, $values) => array_sum($values),
+        reduce: static fn ($iteration, $values) => array_reduce($values, $add, 0),
     );
 
 $benchmark->toConsole();
 ```
 
-One run produced this table on standard error (stderr). Your timings will vary.
-
-```text
-+-------+-----------+-----------+
-| #     | foo       | bar       |
-+-------+-----------+-----------+
-| n     | 100       | 100       |
-| p50   | 3.100 µs  | 28.900 µs |
-| p95   | 4.700 µs  | 44.450 µs |
-| max   | 11.400 µs | 69.600 µs |
-+-------+-----------+-----------+
-| order | 1         | 2         |
-+-------+-----------+-----------+
-```
-
-Both cases sum the same numbers per round. Array creation happens outside the timer.
-
-| Guide | What it covers |
-| --- | --- |
-| [Results](#reading-the-table) | Percentiles, pauses and units |
-| [Callbacks](#cases-and-hooks) | Inputs, warm-up and execution order |
-| [Checks](#checking-results) | Reusing results and setting limits |
-| [Upgrading from 4.x to 5.x](UPGRADING.md#from-4-to-5) | API changes and replacing old baselines |
+Each case runs 102 times. Only the last 100 count toward the results. `beforeEach()` builds the array outside the timer.
 
 ## Reading the table
 
-| Row | Meaning |
-| --- | --- |
-| `n` | Number of measured calls per case, excluding warm-up. Available as `sampleCount`. |
-| `p50` | Median. For an even count, the mean of the two middle times. |
-| `p95` | Estimated 95th percentile. Roughly 5% of calls fall above it, depending on ties and sample size. |
-| `max` | Longest measured call, including any pause during that call. |
-| `order` | Rank by unrounded `p50`, fastest first. Ties follow registration order. |
+The first call to `toConsole()`, `toData()` or `toAssert()` runs the benchmark.
+All three reuse the results until you change cases, counts or hooks.
 
-Columns stay in registration order. Each time cell uses `ns`, `µs`, `ms` or `s`, switching at 1 µs, 1 ms and 1 s.
-Times round half up to three decimals. A rounded `1000.000` moves up one unit if possible. Timer overhead can dominate short calls.
+| Row | sum | reduce | Meaning |
+| --- | ---: | ---: | --- |
+| `n` | 100 | 100 | Measured calls per case, excluding warm-up (`sampleCount`) |
+| `p50` | 3.700 µs | 28.400 µs | Median time |
+| `p95` | 3.900 µs | 43.420 µs | Estimated 95th percentile |
+| `max` | 16.200 µs | 45.200 µs | Longest call, including pauses |
+| `order` | 1 | 2 | Rank by unrounded median, fastest first. Ties follow registration order. |
 
-The calculation uses every measured call. For sorted times `x` indexed from zero, type 7 interpolation uses
-`h = (n − 1) × q` with `q = 0.50` or `0.95`. Start at `x[floor(h)]` and move the fractional part of `h`
-towards `x[ceil(h)]`. The interpolated time may fall between two observations.
+```php
+$row = $benchmark->toData()['sum'];
+$medianMs = $row->p50->time;
+```
 
-Consider 100 calls that each take 1 ms except for a few that take 500 ms.
+`p50->time`, `p95->time`, `max->time` and `$time` in `afterEach` use unrounded milliseconds.
 
-| Calls taking 500 ms | p50 | p95 | max |
-| ---: | ---: | ---: | ---: |
-| 1 | 1 ms | 1 ms | 500 ms |
-| 5 | 1 ms | 25.95 ms | 500 ms |
-| 6 | 1 ms | 500 ms | 500 ms |
+<details>
+<summary>Percentiles, display units and empty results</summary>
 
-Only `max` reveals the single pause. It cannot explain the cause or predict a future upper bound.
-With few samples, one observation can move `p95` substantially. With one sample, all three times are equal.
+- Both percentiles use every measured call. Type 7 interpolates linearly at position `(n − 1) × q` in the sorted
+  sample, counting from zero, with `q = 0.50` or `0.95`. For even counts, `p50` averages the two middle times.
+- With 99 calls at 1 ms and one at 500 ms, only `max` shows the pause. With six such pauses in 100 calls,
+  `p95` reaches 500 ms while `p50` stays at 1 ms. With one sample, all three times are equal.
+- Columns follow registration order. Each cell rounds half up to three decimals in `ns`, `µs`, `ms` or `s`.
+  A rounded `1000.000` moves up one unit if possible. Timer overhead can dominate short calls.
+- With no cases, `toData()` returns `[]`, `toConsole()` prints `[INFO] No comparisons were made.`
+  and `toAssert()` throws `NoComparisonsException`.
 
-## Cases and hooks
-
-`bench()`, `new DragonCode\Benchmark\Benchmark()` and `DragonCode\Benchmark\Benchmark::make()` each create a fresh benchmark.
-Pass closures as positional, named or mixed arguments, or as one array. For example, `compare($a, bar: $b)`
-and `compare([0 => $a, 'bar' => $b])` register the same keys. Reusing a key replaces its closure in place.
-Numeric keys stay intact. An invalid array entry throws `ValueIsNotCallableException` and leaves earlier cases intact.
-
-The default is 100 measured rounds and no warm-up. `warmup()` selects one warm-up round.
-Both `iterations($count)` and `warmup($count)` normalize the count with `max(1, abs($count))`, so `warmup(0)` also selects one.
-
-| Step | When it runs |
-| --- | --- |
-| `before($name)` | Once per case in registration order, before any rounds |
-| `beforeEach($name, $iteration)` | Before every call, including warm-up. Its return value becomes `$prepared`. |
-| `callback($iteration, $prepared)` | Once per case per round. Only this call is timed. The default input is `null`. |
-| `afterEach($name, $iteration, $time)` | After each call, including warm-up, with the unrounded time in milliseconds |
-| `after($name)` | Once per case in registration order, after all rounds |
-
-Hooks are optional. Closures may omit trailing parameters. Use `beforeEach` and `afterEach` to isolate calls.
-An exception stops the run and propagates to the caller. The next attempt starts from the first round.
-
-For A, B and C, `warmup(2)->iterations(3)` runs `ABC → BCA` on rounds 1–2 and `ABC → BCA → CAB` on rounds 3–5.
-Rotation restarts after warm-up. The iteration number continues, and each case contributes three measurements.
+</details>
 
 ## Checking results
 
-Append this to the example above. The first call to `toData()`, `toConsole()` or `toAssert()` runs the benchmark.
-All three reuse the completed run. Each `toConsole()` prints the table once.
-
 ```php
-$row = $benchmark->toData()['foo'];
-$typicalMs = $row->p50->time;
-
-$benchmark->snapshots(directory: __DIR__ . '/.benchmarks')->toAssert()
-    ->toBeP50Time(from: 0, till: 10)
-    ->toBeP95Time(till: 50)
-    ->toBeMaxTime(till: 100)
-    ->toBeRegressionTime(max: 15);
+$benchmark->snapshots(__DIR__ . '/.benchmarks')->toAssert()
+    ->toBeP50Time(from: 0, till: 10) // Median between 0 and 10 ms
+    ->toBeP95Time(till: 50)          // 95th percentile up to 50 ms
+    ->toBeMaxTime(till: 100)         // Longest call up to 100 ms
+    ->toBeRegressionTime(max: 15);   // Median up to 15% above the saved baseline
 ```
 
-`toData()` returns immutable `ResultData` objects keyed by case. Read `p50->time`, `p95->time` and `max->time` in unrounded milliseconds.
-Choose limits in milliseconds for your workload. Each check covers every case and throws `AssertionError` on failure.
-Both `from` and `till` are inclusive and optional. The default lower bound is zero, with no upper bound.
+Each check applies to every case and throws `AssertionError` on failure.
+Time limits are inclusive. `from` defaults to 0 ms and `till` defaults to no upper limit.
 
-`toBeRegressionTime(max: 15)` allows **15% growth in p50**. With a 100 ms baseline, this check passes at 115 ms and fails at 116 ms.
-A zero baseline only accepts zero. The six pauses above leave the median unchanged but fail `toBeP95Time(till: 50)`.
+Regression checks create missing `.snap` files per case and never overwrite them.
+[Review new baselines before using them in CI](UPGRADING.md#rebuild-regression-baselines).
 
-The first regression check creates a missing `.snap` file per case. Later checks read it without updating it.
-The default directory is `./.benchmarks`. The calling file, line and case key identify the baseline.
-Creation requires a writable filesystem with hard links. [Review new baselines before using them in continuous integration (CI)](UPGRADING.md#rebuild-regression-baselines).
+<details>
+<summary>Regression limits and snapshot files</summary>
 
-Changing cases, counts or hooks triggers a fresh run on the next read. `snapshots()` redirects future `toAssert()` calls without rerunning cases.
-With no cases, `toData()` returns `[]`, `toConsole()` prints `[INFO] No comparisons were made.` and `toAssert()` throws `NoComparisonsException`.
+- With a 100 ms baseline, `max: 15` allows 115 ms and rejects 116 ms. A zero baseline only accepts zero.
+- The calling file, line and case key identify each baseline. Creation requires a writable filesystem with hard links.
+- `snapshots()` changes the directory for future `toAssert()` calls without rerunning the benchmark.
+
+</details>
 
 ## License
 
